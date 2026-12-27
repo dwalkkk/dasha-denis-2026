@@ -348,7 +348,14 @@
     function openLetter() {
       if(!openDialog("letter",aux))return;modalTitle.textContent="Финальное письмо";modalNav.hidden=true;
       aux.setAttribute("aria-expanded","true");
-      modalBody.replaceChildren(el("small","ddf-letterdate","ПЕРМЬ / 02.01.2027"),...LETTER.map(line=>el("p","",line)),el("p","ddf-signature","Твой Денис"));
+      const source=data?.epilogue?.letter?.trim();
+      const lines=source?source.split(/\n\s*\n/):LETTER;
+      const body=lines.map(line=>el("p","",line));
+      // The supplied draft already includes its own signature. Keep the original
+      // keepsakes as a postscript, not a second or competing letter.
+      if(!source)body.push(el("p","ddf-signature","Твой Денис"));
+      else if(data.epilogue.letterDraft)body.push(el("p","","P. S. Наше «Хммм» в ВК, «Амкар», коробочка, в которой лежало кольцо… Как много уместилось в эти шесть лет."));
+      modalBody.replaceChildren(el("small","ddf-letterdate","ПЕРМЬ / 02.01.2027"),...body);
       sound("paper","ui_page");
     }
     function shutDialog() {if(!dlg.open)return;dlg.close();afterDialog();}

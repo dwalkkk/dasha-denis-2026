@@ -7,3 +7,9 @@
 #touch-action{right:var(--right);width:58px;height:58px;border:3px solid #f4cca6;color:#ffdfb4;background:#284655;box-shadow:2px 3px #1a3043;font-size:22px;padding:0}#touch-action:disabled{opacity:.55}
 @media (pointer:coarse){.touch-controls{display:block}}@media(pointer:fine){.touch-controls{display:none}}
 @media(max-height:440px){#joystick{width:78px;height:78px}#stick{width:32px;height:32px;margin:-16px}.map-label{padding:5px 9px;gap:8px}.map-label strong{font-size:14px}.map-label small{font-size:8px}#route-guide{font-size:9px}}
+/* Reserve room for all three 44px tools even when a chapter has a long title. */
+.hud{gap:10px;z-index:3}.hud nav{flex:none}.map-label,.map-label>div{min-width:0}
+.map-label i{flex:none}.map-label strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#open-album svg{display:block;pointer-events:none}
+.object-prompt{width:max-content;max-width:min(36ch,calc(100% - 24px));white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+@media (pointer:coarse){.object-prompt{font-size:12px;padding:4px 7px}}

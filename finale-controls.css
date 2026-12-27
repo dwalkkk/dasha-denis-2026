@@ -1,0 +1,1 @@
+#story-layer[data-kind=heart] .sheet,#story-layer[data-kind=epilogue] .sheet{border-color:#e9b08f}#story-layer[data-kind=heart] .sheet:before{content:"";display:block;width:32px;height:32px;margin-bottom:12px;background:url("media/sprites/ui/heart.png?v=1") center/contain no-repeat;image-rendering:pixelated}

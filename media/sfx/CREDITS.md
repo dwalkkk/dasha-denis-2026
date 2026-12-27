@@ -1,0 +1,8 @@
+# Recording credits
+The game ships short, user-provided local effect files without changing their audio bytes. All paths in use are listed in `sfx-cozy.js`; the optional offline bank contains the same files, not different takes. No voices, soundtrack or automatic musical loop is present.
+
+- `ui-*-daedal-*`: [DAEDAL UI Sounds](https://daedal.art/resources/ui-sounds/), CC0 1.0.
+- `*-k1-*`: [Kenney](https://kenney.nl/assets), CC0 1.0 (Interface Sounds, Digital Audio, Impact Sounds and RPG Audio).
+- The `m1` footsteps and field ambience are from the supplied local effects collection: SpritePilot [Movement](https://spritepilot.com/free-game-assets/sound-effects/movement) and [Ambient](https://spritepilot.com/free-game-assets/sound-effects/ambient), CC0; other surface takes were supplied from the local Tiles, Dirt, Carpet, Wood, Snow and Gravel recordings. No public redistribution license is recorded for those owner-supplied takes. Confirm those rights before publishing this local project.
+- Pickup: C4 marimba. Achievement: two short harp plucks. These sampled interface cues use the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), CC0 1.0, recorded by Sam Gossner and Simon Dalzell; sample cutting credited to Elan Hickler/Soundemote. Existing mono trims and fades are preserved.
+- Recorded/simulated object and transport effects, page turns, fireworks, exercise signals and other event foley are used only as short sound events. Open/close building-door source where applicable: [qubodup, Door Open, Door Close Set](https://opengameart.org/content/door-open-door-close-set), CC0. Drill/bell variations, mechanical shakes and locally rendered effects retain the original local files.

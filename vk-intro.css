@@ -1,0 +1,1 @@
+#intro-layer{z-index:4;display:grid;place-items:center;background:#182e40;color:#fce7bc;letter-spacing:.13em;animation:intro-appear .16s ease-out both}@keyframes intro-appear{from{opacity:0}to{opacity:1}}

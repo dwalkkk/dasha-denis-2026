@@ -1,0 +1,13 @@
+/tools/target/
+/target/
+__pycache__/
+*.pyc
+/docs/evidence/
+*_WITH_IMAGES.zip
+*.ogg.bak
+/raw/
+/exports/
+/raw-exports/
+*.raw
+.DS_Store
+Thumbs.db

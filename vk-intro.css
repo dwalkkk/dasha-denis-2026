@@ -1,1 +1,298 @@
-#intro-layer{z-index:4;display:grid;place-items:center;background:#182e40;color:#fce7bc;letter-spacing:.13em;animation:intro-appear .16s ease-out both}@keyframes intro-appear{from{opacity:0}to{opacity:1}}
+/* This file owns only the new-game layer. No phone-sized transform scales touch targets. */
+#intro-layer {
+  --vk-ink: #20394c;
+  --vk-paper: #edf5f5;
+  --vk-line: #809fa9;
+  --vk-sea: #34687b;
+  --vk-gold: #ffd59b;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background-color: #192f42;
+  background-image: linear-gradient(155deg, #263d4c, #1d3144 49%, #342e40);
+  color: var(--vk-ink);
+  font-family: MinecraftPixel;
+  letter-spacing: normal;
+  color-scheme: light;
+  overflow: hidden;
+}
+.vk-scene {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(100%, 1084px);
+  height: min(100%, 746px);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: #d3e2e8;
+  border: 2px solid #9db5b8;
+  box-shadow: 0 0 0 4px #1a2c3c, 7px 9px 0 #152b396b;
+  outline: 0;
+  font: 16px/1.35 MinecraftPixel;
+  animation: vk-arrive .18s ease-out both;
+}
+@keyframes vk-arrive { from {opacity:0} to {opacity:1} }
+@keyframes vk-depart { from {opacity:1} to {opacity:0} }
+.vk-scene.vk-leaving { animation: vk-depart .2s ease-out both; }
+.vk-scene button {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  font: inherit;
+  touch-action: manipulation;
+}
+.vk-scene button:focus-visible, .vk-feed:focus-visible {
+  outline: 2px solid #ffe4a8;
+  outline-offset: -3px;
+}
+.vk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 20px;
+  min-width: 0;
+  background: #294b61;
+  border-bottom: 2px solid #1f3a4b;
+  box-shadow: inset 0 2px #527184;
+  color: #fff3d9;
+}
+.vk-identity, .vk-name { display: flex; align-items: center; }
+.vk-identity { gap: 13px; min-width: 0; }
+.vk-avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 2px solid #a7bdb9;
+  box-shadow: 2px 2px #183548;
+  image-rendering: pixelated;
+}
+.vk-contact { min-width: 0; }
+.vk-name { gap: 11px; flex-wrap: wrap; }
+.vk-name strong { font-weight: normal; font-size: 21px; line-height: 1.15; }
+.vk-online { display: inline-flex; gap: 5px; align-items: center; color: #c1e1d3; font-size: 12px; }
+.vk-online i { width: 5px; height: 5px; background: #a4d3ae; box-shadow: 1px 1px #415f5e; }
+.vk-contact p { margin: 5px 0 0; font-size: 14px; color: #c3d9dd; }
+.vk-skip {
+  flex: none;
+  padding: 6px 13px;
+  border: 1px solid #698998;
+  background: #315367;
+  color: #f9e3be;
+}
+.vk-skip:hover { background: #3b5f70; }
+.vk-rooms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  border-bottom: 3px solid #496675;
+  background: #354453;
+}
+.vk-bedroom { position: relative; min-width: 0; margin: 0; overflow: hidden; }
+.vk-bedroom + .vk-bedroom::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: #3e4051;
+}
+.vk-bedroom canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.vk-bedroom figcaption {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  padding: 3px 8px;
+  color: #f6e8cd;
+  border-left: 3px solid #aac8be;
+  background: #283b47ed;
+  font-size: 14px;
+  line-height: 1.1;
+}
+.vk-bedroom + .vk-bedroom figcaption {
+  left: auto;
+  right: 10px;
+  border-left: 0;
+  border-right: 3px solid #e6aaa1;
+  background: #533c4aef;
+}
+
+/* Pale blue stationery, with a quiet, square-pixel stitch rather than an image fetch. */
+.vk-feed {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px clamp(14px, 3.2vw, 38px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-color: #7799a7 #c7dce3;
+  background-color: #cedfe7;
+  /* The texture is an original tile; the background remains readable without it. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='36' viewBox='0 0 48 36' shape-rendering='crispEdges'%3E%3Cpath d='M6 9h6m-3-3v6m22 13h4m-2-2v4' fill='none' stroke='%237a9dab' stroke-opacity='.26'/%3E%3Cpath d='M27 6h2v1h-2zM15 27h2v1h-2z' fill='%238cabbb' fill-opacity='.38'/%3E%3C/svg%3E");
+  -webkit-user-select: text;
+  user-select: text;
+}
+.vk-bubble {
+  flex: 0 0 auto;
+  position: relative;
+  min-width: 0;
+  max-width: min(82%, 64ch);
+  padding: 8px 12px;
+  color: #213849;
+  background-color: #f9fbf4;
+  border: 1px solid #a4b8bc;
+  border-radius: 9px 9px 9px 2px;
+  box-shadow: 1px 2px 0 #819aa63b;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+  line-height: 1.36;
+}
+.vk-speaker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.vk-out {
+  align-self: flex-end;
+  background-color: #dff1f4;
+  border-color: #91b6c3;
+  border-radius: 9px 9px 2px 9px;
+}
+.vk-time {
+  display: inline-block;
+  margin-left: .85em;
+  color: #516979;
+  white-space: nowrap;
+  font-size: .73em;
+  line-height: 1;
+  vertical-align: baseline;
+}
+.vk-ticks {
+  display: inline-block;
+  position: relative;
+  width: 11px;
+  height: 7px;
+  margin-left: 5px;
+}
+.vk-ticks::before, .vk-ticks::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 3px;
+  height: 6px;
+  border: solid #4a839b;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.vk-ticks::after { left: 4px; }
+.vk-quote { display: grid; gap: 2px; margin: 0 0 5px; padding: 2px 0 2px 8px; border-left: 2px solid #5b86a0; font-size: .8em; }
+.vk-quote b { font-weight: normal; color: #285d78; }
+.vk-quote span { color: #546b75; }
+.vk-composer {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 12px 20px;
+  background: var(--vk-paper);
+  border-top: 2px solid #94afb7;
+}
+.vk-status { min-width: 14ch; color: #3c606e; font-size: 14px; }
+.vk-dots { animation: vk-dots 1.4s steps(2,end) infinite; }
+@keyframes vk-dots { 0%, 80%, 100% {opacity:1} 40% {opacity:.45} }
+.vk-send {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px 9px 14px;
+  text-align: left;
+  border: 1px solid #8da7ae;
+  border-radius: 5px;
+  background: #fffdf2;
+  box-shadow: 1px 2px 0 #c6d6d7;
+  color: #193d50;
+}
+.vk-send:hover:not(:disabled) { background: #fff9de; border-color: #638795; }
+.vk-send:focus-visible { outline-color: #507f94 !important; }
+.vk-send:disabled { opacity: 1; cursor: default; background: #e8efef; color: #627885; box-shadow: none; }
+.vk-send-text { overflow-wrap: anywhere; }
+.vk-send-icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 28px;
+  flex: none;
+  background: var(--vk-sea);
+  border-radius: 3px;
+}
+.vk-send-icon::before {
+  content: "";
+  width: 17px;
+  height: 13px;
+  background: #fcf1d8;
+  clip-path: polygon(0 0, 100% 46%, 100% 54%, 0 100%, 13% 64%, 65% 50%, 13% 43%);
+}
+.vk-send:disabled .vk-send-icon { background: #8ca3aa; }
+.vk-ending { margin: 0; color: #503f40; font-size: 16px; }
+.vk-final .vk-composer { grid-template-columns: minmax(0,1fr) auto; background: #f5e7d0; border-top-color: #bea089; }
+.vk-final .vk-send { justify-content: center; padding-inline: 16px; background: #ffd29e; border-color: #bd8c70; color: #423a41; }
+.vk-final .vk-send-icon { display: none; }
+.vk-final .vk-send:hover:not(:disabled) { background: #ffc589; border-color: #aa7c61; }
+.vk-scene.vk-still, .vk-still *, .vk-still *::before, .vk-still *::after { animation: none !important; transition: none !important; }
+
+@media (max-height: 600px) {
+  #intro-layer {
+    padding: max(3px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+             max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  }
+  .vk-scene { width: min(100%, 212dvh); height: 100%; font-size: 14px; }
+  .vk-header { gap: 8px; padding: 3px 10px; }
+  .vk-avatar { width: 38px; height: 38px; }
+  .vk-identity { gap: 8px; }
+  .vk-name { gap: 8px; }
+  .vk-name strong { font-size: 17px; }
+  .vk-contact p { margin-top: 1px; font-size: 12px; }
+  .vk-online { font-size: 11px; }
+  .vk-bedroom figcaption { bottom: 3px; left: 5px; padding: 2px 5px; font-size: 11px; }
+  .vk-bedroom + .vk-bedroom figcaption { right: 5px; }
+  .vk-rooms { border-bottom-width: 2px; }
+  .vk-feed { padding: 6px 12px; gap: 5px; }
+  .vk-bubble { padding: 4px 8px; font-size: 14px; line-height: 1.23; }
+  .vk-composer { gap: 9px; padding: 4px 9px; }
+  .vk-status { min-width: 0; font-size: 12px; }
+  .vk-send { padding: 5px 8px; }
+  .vk-ending { font-size: 13px; line-height: 1.3; }
+}
+@media (max-width: 540px) {
+  #intro-layer { padding-inline: max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right)); }
+  .vk-header { padding: 7px; gap: 5px; }
+  .vk-avatar { width: 34px; height: 34px; }
+  .vk-identity, .vk-name { gap: 5px; }
+  .vk-name strong { font-size: 15px; }
+  .vk-online, .vk-contact p { font-size: 10px; }
+  .vk-skip { font-size: 13px !important; padding: 4px 7px; }
+  .vk-bedroom figcaption { font-size: 11px; bottom: 3px; padding: 2px 4px; }
+  .vk-composer, .vk-final .vk-composer { grid-template-columns: minmax(0,1fr); gap: 4px; padding: 7px; }
+  .vk-status { font-size: 12px; }
+  .vk-feed { padding: 8px; gap: 6px; }
+  .vk-bubble { max-width: 90%; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vk-scene, .vk-scene *, .vk-scene *::before, .vk-scene *::after { animation: none !important; transition: none !important; }
+}

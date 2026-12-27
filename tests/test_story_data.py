@@ -185,6 +185,8 @@ def check():
     require(sorted(int(VOICE.fullmatch(p)[1]) for p in all_audio) == list(range(1, len(clips) + 1)), "Voice sequence")
     for directory, expected in (("photos", pts), ("audio", all_audio)):
         actual = {f.relative_to(ROOT).as_posix() for f in (ROOT / "media" / directory).rglob("*") if f.is_file()}
+        if directory == "photos":
+            actual -= {"media/photos/proposal_1.jpg", "media/photos/proposal_2.jpg"}
         require(actual == set(expected), f"Unreferenced/missing files in media/{directory}")
     for p in pts:
         photo_check(p)

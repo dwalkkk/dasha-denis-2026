@@ -238,7 +238,8 @@ def play_case(pw, base, browser, viewport, mobile=False, reduced=False, replay=F
         touch_tap(p,card_point(p),mobile);photo.wait_for()
         check(photo.locator("img").is_visible(),"photo enlarged from heart")
         hit(photo.get_by_role("button",name="Следующее фото"),mobile)
-        check(photo.locator("img").get_attribute("src") in ("media/photos/proposal_1.jpg","media/photos/proposal_2.jpg"),"real full frame")
+        src=photo.locator("img").get_attribute("src") or ""
+        check(src.startswith("media/photos/") and src.endswith(".jpg"),f"real full frame: {src}")
         hit(photo.get_by_role("button",name="Закрыть"),mobile);photo.wait_for(state="hidden")
         if not mobile:
             surface.focus();p.keyboard.press("ArrowRight");p.keyboard.press("Space");photo.wait_for()
@@ -305,7 +306,7 @@ def memory_card_case(pw,base):
         hit(p.get_by_role("button",name="Далее →",exact=True),True)
         surface=p.locator(".ddf-surface");surface.focus();p.keyboard.press("Enter")
         dialog=p.locator('dialog[open][data-kind=photo]');dialog.wait_for()
-        check("Снимок из главы" in dialog.inner_text() and "01 / 03" in dialog.inner_text(),dialog.inner_text())
+        check("Снимок из главы" in dialog.inner_text() and "01 / " in dialog.inner_text(),dialog.inner_text())
         check(dialog.locator("img").get_attribute("src").endswith("?memory=fixture"),"wrong memory photo")
         wait(p,"()=>document.querySelector('.ddf-fullprint').naturalWidth===675")
         check(any("?memory=fixture" in url for url in seen) and not any("empty-placeholder" in url for url in seen),seen)

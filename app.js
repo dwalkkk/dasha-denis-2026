@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const CURRENT_VER = "3";
+  const CURRENT_VER = "4";
   const $=id=>document.getElementById(id);
   const title=$("title-screen"),stage=$("world-screen"),canvas=$("world"),g=canvas.getContext("2d",{alpha:false});
   const prompt=$("object-prompt"),actionBtn=$("touch-action"),storyLayer=$("story-layer");
@@ -12,7 +12,7 @@
   let mode="title",trail=null,near=null,seen=[],pageDone=null,timePrev=0,nextSave=0,noticeTimer=null,raf=0,gameToken=0;
   let story={progress:0,started:false,finished:false};
   function loadStory(){const s=read("story");return {progress:Number.isInteger(s.progress)?Math.max(0,Math.min(12,s.progress)):0,started:s.started===true,finished:s.finished===true};}
-  function syncSetting(){Foley.setEnabled(settings.sound);const b=$("sfx-toggle");b.ariaPressed=String(settings.sound);b.setAttribute("aria-label",settings.sound?"Выключить звуки":"Включить звуки");b.firstElementChild.src=settings.sound?"media/sprites/ui/sound_on.png?v=3":"media/sprites/ui/sound_off.png?v=3";
+  function syncSetting(){Foley.setEnabled(settings.sound);const b=$("sfx-toggle");b.ariaPressed=String(settings.sound);b.setAttribute("aria-label",settings.sound?"Выключить звуки":"Включить звуки");b.firstElementChild.src=settings.sound?"media/sprites/ui/sound_on.png?v=4":"media/sprites/ui/sound_off.png?v=4";
     $("wardrobe").setAttribute("aria-label","Сменить одежду: "+({winter:"зима",spring:"весна",summer:"лето",autumn:"осень"})[settings.season]);}
   function saveTrail(){if(trail){const p=trail.actors[0];write("trail",{x:Math.round(p.x),y:Math.round(p.y)});}}
   function notify(s){clearTimeout(noticeTimer);$("notice").textContent=s;noticeTimer=setTimeout(()=>$("notice").textContent="",1750);}

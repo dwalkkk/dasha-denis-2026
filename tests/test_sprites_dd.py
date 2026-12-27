@@ -180,7 +180,14 @@ def browser_pass(pw, engine, base, label, mobile, export):
         after=capture(p)
         req(all(same(before[f],after[f]) for f in before),"asynchronous swap changed pixels")
         req(p.evaluate("__earlyCell===Sprites.tile('denis','winter','down',0)"),"cached references")
-        click(p,"start-game",mobile);wait_world(p)
+        click(p,"start-game",mobile)
+        skip_btn=p.get_by_role("button",name="Пропустить")
+        try:
+            skip_btn.wait_for(state="visible",timeout=3000)
+            skip_btn.tap() if mobile else skip_btn.click()
+        except Exception:
+            pass
+        wait_world(p)
         for season in ["spring","summer","autumn","winter"]:
             click(p,"wardrobe",mobile)
             req(p.evaluate("Game.snapshot().season")==season,("wardrobe",season))

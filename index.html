@@ -3,9 +3,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172d40"><meta name="color-scheme" content="dark">
 <title>Даша и Денис · 2026</title>
-<link rel="icon" href="media/sprites/ui/icon-192.png?v=7"><link rel="apple-touch-icon" href="media/sprites/ui/apple-touch-icon.png?v=7">
-<link rel="manifest" href="manifest.json?v=7"><link rel="preload" href="fonts/minecraft.ttf?v=7" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="styles.css?v=7"><link rel="stylesheet" href="map-ui.css?v=7"><link rel="stylesheet" href="story-polish.css?v=7"><link rel="stylesheet" href="vk-intro.css?v=7"><link rel="stylesheet" href="finale-controls.css?v=7">
+<link rel="icon" href="media/sprites/ui/icon-192.png?v=8"><link rel="apple-touch-icon" href="media/sprites/ui/apple-touch-icon.png?v=8">
+<link rel="manifest" href="manifest.json?v=8"><link rel="preload" href="fonts/minecraft.ttf?v=8" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="styles.css?v=8"><link rel="stylesheet" href="map-ui.css?v=8"><link rel="stylesheet" href="story-polish.css?v=8"><link rel="stylesheet" href="vk-intro.css?v=8"><link rel="stylesheet" href="finale-controls.css?v=8">
 </head><body>
 <main id="stage">
 <section id="title-screen" class="screen" aria-labelledby="book-title">
@@ -19,7 +19,7 @@
 <section id="world-screen" class="screen" hidden aria-label="Зимняя Пермь">
 <canvas id="world" aria-label="Зимняя карта Перми: Даша, Денис и Твикс"></canvas>
 <header class="hud"><div class="map-label"><i></i><div><small>ПЕРМЬ / ЗИМА</small><strong id="hud-month">Январь</strong></div></div>
-<nav aria-label="Настройки прогулки"><button id="sfx-toggle" class="icon-button" aria-label="Выключить звуки" aria-pressed="true"><img src="media/sprites/ui/sound_on.png?v=7" alt=""></button><button id="wardrobe" class="icon-button" aria-label="Сменить одежду"><img src="media/sprites/ui/wardrobe.png?v=7" alt=""></button><button id="open-album" class="icon-button" aria-label="Альбом: 12 месяцев" aria-haspopup="dialog" title="Альбом: 12 месяцев"><svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="#f3c9a1" d="M1 3h6v1h2V3h6v10H9v1H7v-1H1z"/><path fill="#835b52" d="M2 5h4v1H2zm0 3h4v1H2zm8-3h4v1h-4zm0 3h4v1h-4zM7 5h2v7H7z"/></svg></button></nav></header>
+<nav aria-label="Настройки прогулки"><button id="sfx-toggle" class="icon-button" aria-label="Выключить звуки" aria-pressed="true"><img src="media/sprites/ui/sound_on.png?v=8" alt=""></button><button id="wardrobe" class="icon-button" aria-label="Сменить одежду"><img src="media/sprites/ui/wardrobe.png?v=8" alt=""></button><button id="open-album" class="icon-button" aria-label="Альбом: 12 месяцев" aria-haspopup="dialog" title="Альбом: 12 месяцев"><svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="#f3c9a1" d="M1 3h6v1h2V3h6v10H9v1H7v-1H1z"/><path fill="#835b52" d="M2 5h4v1H2zm0 3h4v1H2zm8-3h4v1h-4zm0 3h4v1h-4zM7 5h2v7H7z"/></svg></button></nav></header>
 <div id="object-prompt" class="object-prompt" hidden aria-hidden="true"></div>
 <div id="touch-controls" class="touch-controls"><div id="joystick" role="group" aria-label="Джойстик движения"><span id="stick"></span></div><button id="touch-action" aria-label="Действие рядом с объектом"><span aria-hidden="true">◆</span></button></div>
 <div id="route-guide" aria-label="Направление к следующей главе"><span id="route-arrow" aria-hidden="true">↑</span><span id="route-text"></span></div>
@@ -33,23 +33,23 @@
     <div id="sheet-details"><div id="memory-heading" hidden><span id="memory-date"></span><h3 id="memory-title"></h3></div><p id="sheet-copy"></p><div id="memory-media"></div></div>
   </div>
   <footer class="sheet-foot"><div id="memory-pager" role="group" aria-label="Карточки месяца" hidden>
-    <button id="memory-prev" class="atlas-key" aria-label="Предыдущая карточка"><img src="media/sprites/ui/arrow_left.png?v=7" alt=""></button>
+    <button id="memory-prev" class="atlas-key" aria-label="Предыдущая карточка"><img src="media/sprites/ui/arrow_left.png?v=8" alt=""></button>
     <span id="memory-count" aria-live="polite" aria-atomic="true"></span>
-    <button id="memory-next" class="atlas-key" aria-label="Следующая карточка"><img src="media/sprites/ui/arrow_right.png?v=7" alt=""></button>
+    <button id="memory-next" class="atlas-key" aria-label="Следующая карточка"><img src="media/sprites/ui/arrow_right.png?v=8" alt=""></button>
   </div><button id="sheet-next" class="paper-button"></button></footer>
 </article></section>
 <dialog id="album-dialog" aria-labelledby="album-title">
-  <header class="album-head"><div><small class="eyebrow">ЗИМНИЙ АТЛАС / 2026</small><h2 id="album-title">Альбом года</h2></div><button id="album-close" class="atlas-key" aria-label="Закрыть альбом"><img src="media/sprites/ui/close.png?v=7" alt=""></button></header>
+  <header class="album-head"><div><small class="eyebrow">ЗИМНИЙ АТЛАС / 2026</small><h2 id="album-title">Альбом года</h2></div><button id="album-close" class="atlas-key" aria-label="Закрыть альбом"><img src="media/sprites/ui/close.png?v=8" alt=""></button></header>
   <div class="album-scroll"><div id="album-months" role="group" aria-label="Двенадцать месяцев"></div>
   <button id="album-finale" class="album-finale" hidden>Финал · 2 января 2027 <span aria-hidden="true">→</span></button></div>
   <p id="album-status" role="status" aria-live="polite"></p>
 </dialog>
-<dialog id="memory-zoom" aria-labelledby="zoom-title"><header><h2 id="zoom-title"></h2><button id="zoom-close" class="atlas-key" aria-label="Закрыть фотографию"><img src="media/sprites/ui/close.png?v=7" alt=""></button></header><div id="zoom-frame"></div></dialog>
+<dialog id="memory-zoom" aria-labelledby="zoom-title"><header><h2 id="zoom-title"></h2><button id="zoom-close" class="atlas-key" aria-label="Закрыть фотографию"><img src="media/sprites/ui/close.png?v=8" alt=""></button></header><div id="zoom-frame"></div></dialog>
 <section id="version-gate" class="screen veil" hidden><article class="sheet"><small class="eyebrow">АТЛАС / ВЕРСИЯ</small><h2>Нет такой версии</h2><a class="paper-button" href="./">Открыть доступную версию</a></article></section>
 <div id="notice" role="status" aria-live="polite"></div><noscript>Включите JavaScript, чтобы начать прогулку.</noscript>
 </main>
-<script src="data.js?v=7"></script><script src="pixelkit.js?v=7"></script><script src="world-wind.js?v=7"></script><script src="sprites.js?v=7"></script>
-<script src="media/sfx/sfx-cozy.js?v=7"></script><script src="media/sfx/sfx-data.js?v=7"></script><script src="audio-tuning.js?v=7"></script><script src="foley.js?v=7"></script>
-<script src="interiors.js?v=7"></script><script src="minigames.js?v=7"></script><script src="perm-interiors.js?v=7"></script><script src="perm-minigames.js?v=7"></script>
-<script src="cover-art.js?v=7"></script><script src="perm-map.js?v=7"></script><script src="trail.js?v=7"></script><script src="vk-intro.js?v=7"></script><script src="proposal-epilogue.js?v=7"></script><script src="app.js?v=7"></script>
+<script src="data.js?v=8"></script><script src="pixelkit.js?v=8"></script><script src="world-wind.js?v=8"></script><script src="sprites.js?v=8"></script>
+<script src="media/sfx/sfx-cozy.js?v=8"></script><script src="media/sfx/sfx-data.js?v=8"></script><script src="audio-tuning.js?v=8"></script><script src="foley.js?v=8"></script>
+<script src="interiors.js?v=8"></script><script src="minigames.js?v=8"></script><script src="perm-interiors.js?v=8"></script><script src="perm-minigames.js?v=8"></script>
+<script src="cover-art.js?v=8"></script><script src="perm-map.js?v=8"></script><script src="trail.js?v=8"></script><script src="vk-intro.js?v=8"></script><script src="proposal-epilogue.js?v=8"></script><script src="app.js?v=8"></script>
 </body></html>

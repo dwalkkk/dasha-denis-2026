@@ -1,4 +1,4 @@
-@font-face{font-family:MinecraftPixel;src:url("fonts/minecraft.ttf?v=2") format("truetype");font-display:swap}
+@font-face{font-family:MinecraftPixel;src:url("fonts/minecraft.ttf?v=3") format("truetype");font-display:swap}
 :root{--ink:#172d40;--deep:#112638;--linen:#fff2ce;--peach:#ffb992;--frost:#bddce0;--line:#7da1a7;--left:max(16px,env(safe-area-inset-left));--right:max(16px,env(safe-area-inset-right));--top:max(12px,env(safe-area-inset-top));--bottom:max(12px,env(safe-area-inset-bottom));font-family:MinecraftPixel,monospace;color:var(--linen);background:var(--ink);color-scheme:dark}
 *{box-sizing:border-box}html,body,#stage,.screen{height:100%;width:100%;margin:0}body{overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none}
 #stage{position:relative;height:100dvh;isolation:isolate;overflow:hidden}.screen{position:absolute;inset:0}[hidden]{display:none!important}

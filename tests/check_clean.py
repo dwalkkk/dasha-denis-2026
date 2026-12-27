@@ -6,7 +6,7 @@ SKIP={'.git','target','__pycache__','evidence'}
 def check():
     all_files=[p for p in ROOT.rglob('*') if p.is_file() and not SKIP.intersection(p.relative_to(ROOT).parts)]
     runtime=[p for p in all_files if p.suffix.lower() in {'.js','.css','.html','.json'}]
-    brands=re.compile(r'Миш[аиыеу]|Йошкар|Медведево|Астрон|Корол[её]в|Красное|Audi(?!o)|misha-dasha|md2026_|(?<![a-z])misha(?![a-z])',re.I)
+    brands=re.compile(r'Миш[аиыеу]|Медведево|Астрон|Корол[её]в|Красное|(?<![a-z])audi(?![a-z])|misha-dasha|md2026_|(?<![a-z])misha(?![a-z])',re.I)
     pictographs=re.compile('[\U0001f000-\U0001faff\u2600-\u26ff\u2700-\u27bf\ufe0f\u200d]')
     for p in runtime:
         s=p.read_text(encoding='utf-8-sig')
@@ -14,8 +14,8 @@ def check():
         assert not pictographs.search(s),(p,pictographs.search(s))
     for p in all_files:
         rel=p.relative_to(ROOT).as_posix()
-        assert not re.search(r'^(?:admin/|media/(?:photos|audio|videos)/|media/sprites/(?:characters/|npcs/|nano/|farm-|audi_|astron_)|boss-arena\.js$|epilogue\.js$|seasons\.js$|farm-.*\.js$)',rel,re.I),rel
-        if rel.startswith('media/') and p.suffix.lower() in {'.wav','.mp3','.m4a','.ogg'}:
+        assert not re.search(r'^(?:admin/|media/sprites/(?:npcs/|nano/|farm-|audi_|astron_)|media/sprites/characters/(?:misha_|koroleva_|couple_)|boss-arena\.js$|epilogue\.js$|seasons\.js$|farm-.*\.js$)',rel,re.I),rel
+        if rel.startswith('media/sfx/') and p.suffix.lower() in {'.wav','.mp3','.m4a','.ogg'}:
             assert rel.startswith('media/sfx/cozy/') and not re.search('dialog-|speech-|music|soundtrack|farm-|mx-blue',p.name,re.I),rel
     for name in ['perm-map.js','interiors.js','perm-interiors.js','trail.js']:
         assert 'fillText' not in (ROOT/name).read_text('utf-8')

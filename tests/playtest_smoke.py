@@ -1,3 +1,4 @@
+import re
 """Real loopback-browser smoke: Chromium desktop, mobile WebKit, native touch in Chromium."""
 from contextlib import contextmanager
 from functools import partial
@@ -90,7 +91,8 @@ def restart_at(p,base,x,y,mobile):
     # Let the old page flush first. Set position only; never edit chapter progress.
     p.goto(base+'?v=999');p.locator('#version-gate').wait_for()
     p.evaluate("([x,y])=>localStorage.setItem('dd2026_trail_v1',JSON.stringify({x,y}))",[x,y])
-    p.goto(base+'?v=1');click(p,'resume-game',mobile);wait_world(p)
+    cur_ver=re.search(r'CURRENT_VER\s*=\s*["\'](\d+)["\']',(ROOT/'app.js').read_text(encoding='utf-8')).group(1)
+    p.goto(base+'?v='+cur_ver);click(p,'resume-game',mobile);wait_world(p)
 def check_chest(p,mobile,n):
     if mobile:click(p,'touch-action',True)
     else:p.keyboard.press('e')
@@ -111,8 +113,16 @@ def common(pw,base,engine,name,mobile,full):
         p=ctx.new_page();issues=tracking(p);p.goto(base);title(p)
         p.screenshot(path=str(EVIDENCE/(name+'-title.png')))
         p.goto(base+'?v=999');p.get_by_role('heading',name='Нет такой версии').wait_for();req(not p.locator('#title-screen').is_visible(),'version gate')
-        p.goto(base+'?v=1');title(p);p.evaluate("()=>{window.__introSeen=0; const f=VKIntro.start; VKIntro.start=(o)=>{__introSeen++;return f(o)};}")
-        click(p,'start-game',mobile);wait_world(p);req(p.evaluate('__introSeen')==1,'new-game intro hook')
+        cur_ver=re.search(r'CURRENT_VER\s*=\s*["\'](\d+)["\']',(ROOT/'app.js').read_text(encoding='utf-8')).group(1)
+        p.goto(base+'?v='+cur_ver);title(p);p.evaluate("()=>{window.__introSeen=0; const f=VKIntro.start; VKIntro.start=(o)=>{__introSeen++;return f(o)};}")
+        click(p,'start-game',mobile)
+        skip_btn=p.get_by_role('button',name='Пропустить')
+        try:
+            skip_btn.wait_for(state='visible',timeout=3000)
+            skip_btn.tap() if mobile else skip_btn.click()
+        except Exception:
+            pass
+        wait_world(p);req(p.evaluate('__introSeen')==1,'new-game intro hook')
         snap=state(p);req(set(snap['visibleActors'])=={'dasha','denis','twix'} and snap['near']=='chest-1' and snap['season']=='winter',snap)
         flags=inputs(p,mobile);req(not p.locator('#route-guide').is_visible(),'no duplicate bottom prompt near a chest')
         native=p.evaluate("""() => ({map:[PermMap.width,PermMap.height,PermMap.landmarks.length,PermMap.chests.length],blocked:!Trail.pass(PermMap,PermMap.landmarks[0].x,PermMap.landmarks[0].y-8),

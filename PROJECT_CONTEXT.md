@@ -1,16 +1,23 @@
-# Зимний атлас · технический паспорт v1
-**Пермь · Даша, Денис и полосатый Твикс.** Двенадцать сундуков открываются по порядку, затем следуют экран сердца и заготовка послесловия «2 января 2027 — 6 лет вместе». Личные фотографии, видео и тексты не включены. Включение пустого слота не означает, что для него уже существует запись.
+# Даша и Денис · 2026 — Технический паспорт (Perm Edition v10)
 
-**Попробовать:** запустить `start-local.bat`, нажать «Начать 2026 год», подойти к сундуку и нажать E либо кнопку действия справа. WASD/стрелки, Shift — бег. Одежда переключается кнопкой с гардеробом. Нижний указатель ведёт к следующей главе. При повторном запуске есть «Продолжить прогулку». Сервер слушает только `127.0.0.1:8105`, поддерживает корень и `/dasha-denis-2026/`. Это локальная игра, не опубликованный сайт.
+**Локация:** Зимняя Пермь (`3840x2560`, 6x4 чанков по `640x640`), замёрзшая река Кама на севере и арт-объект «Счастье не за горами».  
+**Герои:** Денис (`"denis"`, алиас `"misha"`), Даша (`"dasha"`), полосатый кот/кошка Твикс (`"twix"`, прямоухий).  
+**Движок:** полный порт `misha-dasha-2026` с адаптацией под историю 2026 года в Перми (`?v=10`, `localStorage` префикс `dd2026_*`).
 
-## Контракты расширения
-- `VKIntro.start({layer, reducedMotion, data, play}) → Promise`: завершить промис при выходе, очистить собственные элементы. Вызывается только для новой игры.
-- `PermMap`: `width,height,spawn,landmarks,chests,blocks,visible(camera,w,h),drawGround(ctx,camera,w,h),drawObject(ctx,obj,progress,t),nearest(x,y),surfaceAt(x,y),seasonAt(x,y)`. Размер 3840×2560. Координаты героя относятся к стопам; все коллайдеры в координатах мира. Якоря объектов: `actionX/actionY`. Идентификаторы семи ориентиров и номера 12 сундуков стабильны; геометрия и условные названия мест — макет, не точная городская съёмка.
-- `PermInteriors.register(id,{enter(host)})` и `PermInteriors.enter(spot,host)`. `host.showPage({kind,kicker,title,body,action})` ждёт закрытия; `notify,play,data,minigames` доступны без правок оболочки. Для своего экрана вызвать `await host.runScene(async ({layer,signal,play,data,reducedMotion}) => { ... })`: внешний мир приостановлен, контейнер и слушатели с переданным сигналом очищаются при завершении. Для цикла анимации модуль сам отменяет свой requestAnimationFrame.
-- `PermMinigames.start(id,{x,y,widget:{wx,wy,tagDy}})` возвращает `state,update(dt),hit(),draw(ctx,t),prompt(touch)`. Время в секундах. Сохранены пять механик: бег 100 м, жим лёжа, жим ногами, гиря и шейкер. Интерьер DDX и сцена упражнений ещё не построены.
-- `GAME_DATA.chapters/memories` доступны и как `CHAPTERS/MEMORIES`; на каждой записи определён массив `videoSlots`, на главе — `memoryIds`. Можно наполнять данные без изменения движка. Дата послесловия хранится отдельно от 12 месяцев 2026 года.
-- `Sprites.tile(id,season,dir,frame)` возвращает 32×32 Canvas; `draw(ctx,id,x,y,options)`, `portrait(id,season)`, `seasons` и `traits` — интерфейс для нового спрайтового листа. ID: dasha, denis, twix. Направления: up, down, left, right. Сезоны одежды: winter, spring, summer, autumn. В базе наряды меняются независимо от зимнего мира.
-- `ProposalEpilogue.start(host)` вызывается после подтверждения экрана сердца. Пока это переход к карточке с датой; сцена предложения зарезервирована для отдельной ветки.
-- `Foley.unlock()` после жеста и `Foley.play(event)`; микшер `?audioDebug=1`. Ни один шумовой файл не подмешивается как музыка. Запасной банк грузится лишь при недоступности оригинальных файлов. Кредиты: `media/sfx/CREDITS.md`.
-- Сохранения: `dd2026_story_v1`, `dd2026_trail_v1`, `dd2026_settings_v1`. Игровые идентификаторы для расширения приведены выше; `Game.snapshot()` только наблюдает состояние и служит автоматической проверке.
-- Владелец каждого файла и команды проверки: [AGENTS.md](AGENTS.md). Основные проверки: реальный локальный HTTP, 1920×1080 Chromium, 844×390@3 мобильный WebKit и сенсорный Chromium. Это не физический iPhone.
+## Дневник 2026 (7 шагов)
+1. `q-apartment` — Наша пермская квартира (погладить Твикс, проверить дом)
+2. `q-zvezda` — Стадион «Звезда» · ФК «Амкар» (мини-игра `zvezda_shot`: удар в девятку)
+3. `q-ritual` — Ритуал: «Магнит» -> пекарня «Чудо» -> 5 часов PREMIUM в «АРЕНЕ 24/7» (`cs2_arena`)
+4. `q-dance` — Танцы в «10studio» (`dance_10studio`)
+5. `q-ddx` — ЦУМ · DDX Fitness (5 тренажёров `GymCanvasGames`: `bar`, `kettlebell`, `true_machine`, `treadmill`, `bench`)
+6. `q-evening` — Киновечер: доставка «Вкусно — и точка», фильм на диване и мини-босс КНБ за лоток Твикс (`rps_twix`)
+7. `q-finale` — Новогодняя ёлка на Эспланаде -> сцена Предложения (`proposal_1.jpg`, `proposal_2.jpg`, `proposal.mp4`) -> Финальное сердце из фото и салют -> Эпилог «Крепкая семья»
+
+## Контракты модулей
+- `window.VKIntro`: `{ show(onDone, opts), isOpen(), close() }`
+- `window.TrailWorld`: открытый мир `3840x2560`, `spots[]`, `getObstacles()`, `districtAt()`, `seasonAt()`, `isWaterAt()`, `draw()`, `drawOverlay()`, `drawMinimap()`
+- `window.PixelSprites`: процедурные 32x32 8-dir спрайты + 16x16 портреты + 8 3D-зданий Перми + `WARDROBE_CATALOG`
+- `window.PixelInteriors` (алиас `window.Interiors`): 7 интерьеров, `interactables.kind`: `exit | calendar | minigame | perm_game | ritual_pickup | room_pose | flavor | npc_chat`
+- `window.GymCanvasGames` + `window.PermGames`: `{ open(gameId, opts), close(), isOpen() }`
+- `window.Epilogue` (алиас `window.Epilogue2035`): `{ start(onExit, opts), stop(), isOpen() }`
+- `window.LOVE_DATA`: 12 месяцев, 51 проверенное фото, `proposal.mp4` + `thumbs/proposal.jpg`, 12 голосовых `voice_01..12.m4a`, `vkIntro`

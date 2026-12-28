@@ -1,458 +1,642 @@
-(() => {
+/* ==========================================================================
+   vk-intro.js - Сцена-пролог «Первое знакомство · ВКонтакте»
+   Сплит-скрин двух уютных вечерних комнат (Денис слева, Даша справа),
+   точная переписка по photo_1 (0 эмодзи), анимация печати и кнопка Пропустить.
+   API: window.VKIntro = { show(onDone), isOpen(), close() }
+   ========================================================================== */
+(function () {
   "use strict";
 
-  // Text and clock times from photo_1. The single laughing face is written as )).
-  const contact = "Денис Михайлов";
-  const opening = { text: "Привет", time: "13:05" };
-  const turns = [
-    { text: "Привет", time: "13:07", replies: [
-      { text: "Мне показалось или ты хочешь познакомиться?", time: "13:10" }
-    ] },
-    { text: "Это потому что я в инсте тебе лайки поставила?)", time: "13:12", replies: [
-      { text: "Ну не только", time: "13:14" },
-      { text: "Значит показалось?", time: "13:15" }
-    ] },
-    { text: "У меня нет точного ответа на твоё предложение", time: "13:16", quote: true, replies: [
-      { text: "Ну ты как смотришь на то, если между нами будет общение?", time: "13:30" }
-    ] },
-    { text: "Хммм", time: "13:34", replies: [
-      { text: "Ты разберись уже хм или скорее положительно))", time: "13:35" },
-      { text: "Неуверенные у тебя ответы какие то", time: "13:36" }
-    ] }
-  ];
-  const ending = "С этого «хммм» началась наша история — и уже 2 января 2027 нам 6 лет вместе.";
-  const sessions = new WeakMap();
-  const W = 180, H = 70;
+  const W = 180;
+  const H = 64;
 
-  function surface(w = W, h = H) {
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const g = canvas.getContext("2d");
+  const DEFAULT_DATA = {
+    headerName: "Денис Михайлов",
+    headerStatus: "был недавно",
+    date: "Начало истории · ВКонтакте",
+    leftLabel: "Денис",
+    rightLabel: "Даша",
+    initialMessages: [
+      { from: "denis", text: "Привет", time: "13:05" },
+      { from: "dasha", text: "Привет", time: "13:07" },
+      { from: "denis", text: "Мне показалось или ты хочешь познакомиться?", time: "13:10" }
+    ],
+    turns: [
+      {
+        send: "Это потому что я в инсте тебе лайки поставила?)",
+        sendTime: "13:12",
+        replies: [
+          { text: "Ну не только", time: "13:14" },
+          { text: "Значит показалось?", time: "13:15" }
+        ]
+      },
+      {
+        send: "У меня нет точного ответа на твоё предложение",
+        sendTime: "13:16",
+        quote: "Мне показалось или ты хочешь по...",
+        replies: [
+          { text: "Ну ты как смотришь на то , если между нами будет общение?", time: "13:30" }
+        ]
+      },
+      {
+        send: "Хммм",
+        sendTime: "13:34",
+        replies: [
+          { text: "Ты разберись уже хм или скорее положительно )", time: "13:35" },
+          { text: "Неуверенные у тебя ответы какие то", time: "13:36" }
+        ]
+      }
+    ],
+    finishButton: "Скорее положительно — начать 2026 год",
+    outroNote: "Спойлер: это «Хммм» переросло в 6 лет вместе, переезд в Пермь и то самое «Да!»"
+  };
+
+  function makeCanvas(w, h) {
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext("2d");
     g.imageSmoothingEnabled = false;
-    return canvas;
+    return cv;
   }
 
-  // Integer scanlines keep slopes, cloth and faces on the same square pixel grid.
-  function box(g, x, y, w, h, color) {
+  function px(g, x, y, w, h, color) {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
   }
+
   function line(g, x, y, u, v, color) {
-    const dx = Math.abs(u - x), sx = x < u ? 1 : -1;
-    const dy = -Math.abs(v - y), sy = y < v ? 1 : -1;
+    const dx = Math.abs(u - x);
+    const sx = x < u ? 1 : -1;
+    const dy = -Math.abs(v - y);
+    const sy = y < v ? 1 : -1;
     let err = dx + dy;
     g.fillStyle = color;
     for (;;) {
       g.fillRect(x, y, 1, 1);
       if (x === u && y === v) break;
-      const twice = 2 * err;
-      if (twice >= dy) { err += dy; x += sx; }
-      if (twice <= dx) { err += dx; y += sy; }
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x += sx; }
+      if (e2 <= dx) { err += dx; y += sy; }
     }
   }
+
   function poly(g, pts, color) {
-    const ys = pts.map(p => p[1]);
+    const ys = pts.map((p) => p[1]);
     g.fillStyle = color;
     for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
-      const row = y + .5, xs = [];
+      const row = y + 0.5;
+      const xs = [];
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [ax, ay] = pts[j], [bx, by] = pts[i];
-        if ((ay > row) !== (by > row)) xs.push(ax + (row - ay) * (bx - ax) / (by - ay));
+        const [ax, ay] = pts[j];
+        const [bx, by] = pts[i];
+        if ((ay > row) !== (by > row)) {
+          xs.push(ax + (row - ay) * (bx - ax) / (by - ay));
+        }
       }
       xs.sort((a, b) => a - b);
       for (let i = 0; i + 1 < xs.length; i += 2) {
-        const left = Math.ceil(xs[i] - .5), right = Math.ceil(xs[i + 1] - .5);
-        g.fillRect(left, y, right - left, 1);
+        const l = Math.ceil(xs[i] - 0.5);
+        const r = Math.ceil(xs[i + 1] - 0.5);
+        g.fillRect(l, y, r - l, 1);
       }
     }
   }
-  function oval(g, x, y, rx, ry, color) {
+
+  function oval(g, cx, cy, rx, ry, color) {
     g.fillStyle = color;
     for (let j = -ry; j <= ry; j++) {
-      const dx = Math.floor(rx * Math.sqrt(1 - (j * j) / ((ry + .25) ** 2)));
-      g.fillRect(x - dx, y + j, 2 * dx + 1, 1);
+      const dx = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (j * j) / ((ry + 0.25) ** 2))));
+      g.fillRect(cx - dx, cy + j, 2 * dx + 1, 1);
     }
   }
 
-  function windowAtDusk(g) {
-    const b = (x, y, w, h, c) => box(g, x, y, w, h, c);
-    b(104, 3, 64, 34, "#283248"); b(102, 2, 64, 33, "#a18a77");
-    b(104, 4, 60, 29, "#303958");
-    b(104, 10, 60, 8, "#4c5274"); b(104, 18, 60, 8, "#737693");
-    b(104, 26, 60, 7, "#b18d9b"); b(108, 6, 1, 1, "#e2d9c9");
-    b(143, 13, 1, 1, "#d4d7da"); b(152, 6, 7, 1, "#bebccb");
-    b(151, 7, 7, 2, "#f7e4c4"); b(151, 9, 6, 1, "#e3d2c2");
-    b(113, 15, 13, 1, "#89849a"); b(128, 13, 12, 1, "#797b95");
-    const roofs = [[104, 26, 8], [112, 22, 7], [119, 25, 11], [130, 19, 9], [139, 23, 8], [147, 20, 12], [159, 25, 5]];
-    roofs.forEach(([x, y, w], i) => {
-      b(x, y, w, 33 - y, "#485570"); b(x, y, w, 1, "#a8a0a9");
-      for (let xx = x + 2; xx < x + w - 1; xx += 4) {
-        for (let yy = y + 3; yy < 32; yy += 4) b(xx, yy, 2, 2, (xx + yy + i) % 3 ? "#eac399" : "#6b7790");
-      }
-    });
-    b(131, 3, 2, 31, "#8c7c78"); b(104, 16, 60, 1, "#877b7b");
-    b(100, 34, 68, 2, "#d1b798"); b(102, 36, 66, 2, "#52576b");
-    poly(g, [[100,0],[111,0],[109,9],[106,17],[105,32],[99,32]], "#314d62");
-    line(g, 106, 1, 102, 30, "#50697b");
-  }
+  function paintRoomBackdrop(g, isGirl) {
+    // Wall palette: Denis (cool evening blues), Dasha (warm cozy plum-rose)
+    px(g, 0, 0, W, H, isGirl ? "#6e4658" : "#2e415e");
+    const bands = isGirl ? ["#6a4354", "#633e50", "#5b3749"] : ["#2b3d59", "#273752", "#22314b"];
+    bands.forEach((c, idx) => px(g, 0, 14 + idx * 12, W, 13, c));
 
-  function sportsShelf(g) {
-    const b = (x, y, w, h, c) => box(g, x, y, w, h, c);
-    b(57, 14, 29, 2, "#bd9a79"); b(59, 16, 28, 2, "#343c4e");
-    b(61, 17, 2, 3, "#695b60"); b(81, 17, 2, 3, "#695b60");
-    oval(g, 79, 9, 5, 5, "#4c4249"); oval(g, 79, 9, 4, 4, "#c77e53");
-    line(g, 76, 8, 82, 11, "#8d5947"); line(g, 80, 5, 78, 13, "#8d5947");
-    b(77, 6, 2, 1, "#ebaa6c");
-    b(61, 6, 9, 1, "#b5b7ad"); line(g, 62, 7, 65, 11, "#90b7bd");
-    line(g, 68, 7, 65, 11, "#c47d68"); b(64, 11, 3, 2, "#e6b96c");
-    b(65, 12, 1, 2, "#ffe09b");
-  }
-
-  function dashaWall(g) {
-    const b = (x, y, w, h, c) => box(g, x, y, w, h, c);
-    // A little botanical print, a row of books and a trailing plant.
-    b(117, 12, 24, 21, "#553846"); b(115, 10, 24, 21, "#d29e79");
-    b(117, 12, 20, 17, "#e6c6a5"); b(119, 14, 16, 13, "#bb9c91");
-    line(g, 126, 26, 127, 17, "#50685d"); line(g, 126, 23, 123, 20, "#627864");
-    b(121, 18, 3, 3, "#80977d"); b(128, 15, 4, 3, "#eed2ac");
-    b(129, 14, 2, 1, "#f0d7b4"); b(129, 17, 2, 1, "#cf996f");
-    b(146, 26, 26, 2, "#e0ab86"); b(148, 28, 24, 2, "#593b48");
-    b(148, 18, 3, 8, "#9dbaac"); b(151, 16, 3, 10, "#e3bb9d");
-    b(154, 19, 3, 7, "#976778"); b(149, 23, 5, 1, "#7f7a79");
-    b(161, 21, 7, 5, "#bc7d61"); b(160, 20, 9, 2, "#e1a47d");
-    line(g, 164, 20, 162, 13, "#6a896d"); line(g, 164, 20, 169, 15, "#789578");
-    b(159, 13, 4, 2, "#94a17c"); b(164, 11, 2, 5, "#99a982");
-    b(168, 14, 4, 2, "#a4ad84"); line(g, 169, 17, 171, 29, "#70927b");
-    b(171, 27, 3, 2, "#8f9c78");
-    // Discrete bulbs on a sagging copper wire; no motion or flicker.
-    let prev = [0, 2];
-    for (let x = 1; x < W; x++) {
-      const seg = x % 48, y = 2 + Math.round(5 * seg * (48 - seg) / 576);
-      line(g, prev[0], prev[1], x, y, "#4d3445"); prev = [x, y];
-      if (x % 14 === 6) {
-        b(x, y + 1, 1, 2, "#a87868");
-        oval(g, x, y + 3, 3, 3, "#e6a67426");
-        b(x - 1, y + 3, 3, 2, "#f3bd82"); b(x, y + 3, 1, 1, "#fff1bd");
-      }
-    }
-  }
-
-  function bedAndLamp(g, girl) {
-    const b = (x, y, w, h, c) => box(g, x, y, w, h, c);
-    // A shaded lamp and bedside table sit behind the nearer bed rail.
-    oval(g, 15, 34, 30, 25, "#ffbd6a0a"); oval(g, 15, 34, 21, 20, "#ffbd6a11");
-    oval(g, 15, 33, 14, 14, "#ffca8020");
-    b(0, 52, 23, 18, "#4a3945"); b(0, 51, 24, 2, "#c3997c");
-    b(1, 54, 18, 7, "#785665"); b(6, 56, 6, 1, "#d1a283"); b(1, 66, 19, 4, "#533b48");
-    b(13, 33, 2, 17, "#ad805f"); b(14, 35, 1, 13, "#f7cd8b");
-    b(10, 49, 9, 2, "#edb780"); b(9, 50, 11, 1, "#b37b64");
-    poly(g, [[9,24],[19,24],[25,35],[4,35]], girl ? "#db8e78" : "#e6a361");
-    poly(g, [[10,25],[14,25],[13,34],[6,34]], "#ffcc88");
-    b(4, 34, 21, 2, "#fce0a4"); b(7, 36, 15, 1, "#c58d6c");
-    b(23, 32, 5, 38, "#3b3848"); b(24, 30, 4, 39, "#926b69");
-    b(24, 29, 3, 2, "#e5ba96"); b(27, 33, 1, 35, "#604d58");
-    b(28, 56, W - 28, 14, "#514958"); b(28, 57, W - 28, 4, "#e4c5b7");
-    b(28, 61, W - 28, 3, "#ae9196"); b(28, 65, W - 28, 2, "#7b6169");
-    poly(g, [[29,51],[30,40],[34,35],[42,36],[61,46],[67,54],[62,58],[32,57]], "#b298a3");
-    poly(g, [[29,49],[31,39],[35,35],[43,37],[59,45],[63,51],[57,54],[32,54]], "#efd8c6");
-    line(g, 32, 41, 34, 38, "#fff0da"); line(g, 35, 38, 40, 39, "#ffe5d4");
-    line(g, 30, 53, 38, 53, "#ccacaa");
-  }
-
-  function paintRoom(g, girl) {
-    box(g, 0, 0, W, H, girl ? "#825564" : "#45536a");
-    const stripes = girl ? ["#805362","#795161","#744e5e"] : ["#43536b","#414f68","#3c4d64"];
-    stripes.forEach((c, i) => box(g, 0, 17 + 13*i, W, 14, c));
-    for (let x = 2; x < W; x += girl ? 12 : 16) {
-      if (girl) {
-        for (let y = 13 + (x % 24 ? 0 : 6); y < 48; y += 14) {
-          line(g, x, y, x + 2, y + 2, "#925f6d"); line(g, x + 2, y + 2, x + 4, y, "#925f6d");
+    for (let x = 2; x < W; x += isGirl ? 12 : 16) {
+      if (isGirl) {
+        for (let y = 10 + (x % 24 ? 0 : 6); y < 44; y += 14) {
+          line(g, x, y, x + 2, y + 2, "#815264");
+          line(g, x + 2, y + 2, x + 4, y, "#815264");
         }
       } else {
-        box(g, x, 0, 1, 50, "#506078"); box(g, x + 1, 0, 1, 50, "#415169");
+        px(g, x, 0, 1, 46, "#374b68");
+        px(g, x + 1, 0, 1, 46, "#25344c");
       }
     }
-    box(g, 0, 48, W, 2, girl ? "#aa797b" : "#74818b");
-    box(g, 0, 50, W, 20, girl ? "#684857" : "#3a485a");
-    if (girl) dashaWall(g); else { windowAtDusk(g); sportsShelf(g); }
-    bedAndLamp(g, girl);
+
+    // Baseboard
+    px(g, 0, 44, W, 2, isGirl ? "#9d6e75" : "#617282");
+    px(g, 0, 46, W, 18, isGirl ? "#4f3644" : "#202e42");
+
+    if (!isGirl) {
+      // Denis window with evening Perm skyline & stars
+      px(g, 102, 2, 64, 32, "#1c283d");
+      px(g, 100, 1, 64, 31, "#907f76");
+      px(g, 102, 3, 60, 27, "#1a2644");
+      px(g, 102, 10, 60, 8, "#333f62");
+      px(g, 102, 18, 60, 6, "#575b7c");
+      px(g, 102, 24, 60, 6, "#9a7788");
+      [[108, 6], [122, 5], [140, 8], [154, 6], [115, 11], [148, 12]].forEach(([sx, sy]) => px(g, sx, sy, 1, 1, "#f4eedc"));
+      px(g, 150, 6, 5, 5, "#f7e6c4");
+      px(g, 152, 6, 4, 4, "#243051");
+      const roofs = [[102, 22, 9], [111, 19, 7], [118, 22, 11], [129, 16, 9], [138, 20, 8], [146, 17, 11], [157, 22, 5]];
+      roofs.forEach(([rx, ry, rw], i) => {
+        px(g, rx, ry, rw, 30 - ry, "#35415e");
+        px(g, rx, ry, rw, 1, "#a29fae");
+        for (let wx = rx + 2; wx < rx + rw - 1; wx += 4) {
+          for (let wy = ry + 3; wy < 29; wy += 4) {
+            px(g, wx, wy, 2, 2, (wx + wy + i) % 3 ? "#f0c98d" : "#5a6885");
+          }
+        }
+      });
+      px(g, 131, 2, 2, 29, "#7d7270");
+      px(g, 102, 15, 60, 1, "#797173");
+      px(g, 99, 32, 66, 2, "#c6b095");
+      // Football shelf with mini ball & Amkar scarf stripe
+      px(g, 56, 13, 29, 2, "#b59173");
+      px(g, 58, 15, 27, 2, "#242e40");
+      oval(g, 77, 8, 4, 4, "#3d333a");
+      oval(g, 77, 8, 3, 3, "#e8e8ec");
+      px(g, 76, 7, 2, 2, "#282830");
+      px(g, 59, 6, 10, 2, "#c8232c");
+      px(g, 59, 8, 10, 2, "#202026");
+      px(g, 61, 10, 6, 2, "#f0d47e");
+    } else {
+      // Dasha cozy wall print, books, hanging garland
+      px(g, 117, 10, 24, 20, "#432c39");
+      px(g, 115, 8, 24, 20, "#cf9b77");
+      px(g, 117, 10, 20, 16, "#e8caa8");
+      px(g, 119, 12, 16, 12, "#bc9790");
+      line(g, 126, 23, 127, 15, "#50685d");
+      px(g, 122, 16, 3, 3, "#849c7e");
+      px(g, 128, 13, 4, 3, "#f0d5b0");
+      px(g, 146, 23, 26, 2, "#dfa882");
+      px(g, 148, 25, 24, 2, "#4a303e");
+      px(g, 148, 15, 3, 8, "#9dbaac");
+      px(g, 151, 13, 3, 10, "#e3bb9d");
+      px(g, 154, 16, 3, 7, "#976778");
+      px(g, 161, 18, 7, 5, "#bc7d61");
+      px(g, 160, 17, 9, 2, "#e1a47d");
+      line(g, 164, 17, 162, 10, "#6a896d");
+      line(g, 164, 17, 169, 12, "#789578");
+      px(g, 164, 9, 2, 5, "#99a982");
+    }
+
+    // Fairy lights garland across ceiling
+    let prev = [0, 2];
+    for (let x = 1; x < W; x++) {
+      const seg = x % 46;
+      const y = 2 + Math.round(4 * seg * (46 - seg) / 529);
+      line(g, prev[0], prev[1], x, y, isGirl ? "#422a39" : "#222e42");
+      prev = [x, y];
+      if (x % 14 === 6) {
+        px(g, x, y + 1, 1, 2, "#a87868");
+        oval(g, x, y + 3, 3, 3, isGirl ? "#ffa68a24" : "#ffd68222");
+        px(g, x - 1, y + 3, 3, 2, isGirl ? "#ffb899" : "#f7d084");
+        px(g, x, y + 3, 1, 1, "#fff6c8");
+      }
+    }
+
+    // Bedside table, glowing lamp, headboard, mattress, pillow
+    oval(g, 15, 30, 28, 22, "#ffbd6a0b");
+    oval(g, 15, 30, 19, 17, "#ffbd6a14");
+    oval(g, 15, 29, 12, 12, "#ffca8022");
+    px(g, 0, 48, 23, 16, "#45333f");
+    px(g, 0, 47, 24, 2, "#c3997c");
+    px(g, 1, 50, 18, 6, "#704e5d");
+    px(g, 6, 52, 6, 1, "#d1a283");
+    px(g, 13, 29, 2, 17, "#ad805f");
+    px(g, 14, 31, 1, 13, "#f7cd8b");
+    px(g, 10, 45, 9, 2, "#edb780");
+    poly(g, [[9, 20], [19, 20], [25, 31], [4, 31]], isGirl ? "#db8e78" : "#e6a361");
+    poly(g, [[10, 21], [14, 21], [13, 30], [6, 30]], "#ffcc88");
+    px(g, 4, 30, 21, 2, "#fce0a4");
+    px(g, 23, 28, 5, 36, "#363042");
+    px(g, 24, 26, 4, 36, "#8c6564");
+    px(g, 24, 25, 3, 2, "#e5ba96");
+    px(g, 28, 51, W - 28, 13, "#494150");
+    px(g, 28, 52, W - 28, 4, "#e2c4b7");
+    px(g, 28, 56, W - 28, 3, "#a88b92");
+    poly(g, [[29, 46], [30, 35], [34, 31], [42, 32], [61, 42], [67, 49], [62, 53], [32, 52]], "#ad929e");
+    poly(g, [[29, 44], [31, 34], [35, 31], [43, 33], [59, 41], [63, 46], [57, 49], [32, 49]], "#eed7c5");
+    line(g, 32, 36, 34, 33, "#fff0da");
+    line(g, 35, 33, 40, 34, "#ffe5d4");
   }
 
-  // The head is a side view, not a rescaled square portrait. Both eyes look at their phone.
-  function head(g, girl) {
-    const ink = girl ? "#49343c" : "#4d4140";
-    const hair = girl ? "#855343" : "#dcb47a";
-    const light = girl ? "#b77754" : "#f2cd88";
-    const dark = girl ? "#613e3c" : "#ae8259";
-    const b = (x, y, w, h, c) => box(g, x, y, w, h, c);
+  function paintHead(g, isGirl) {
+    // Denis: short blond #d8b97c + bright blue eyes #4a90d9
+    // Dasha: straight chestnut-brown hair #5b3a29 + green-hazel eyes #6b8250
+    const ink = isGirl ? "#331e14" : "#443628";
+    const hair = isGirl ? "#5b3a29" : "#d8b97c";
+    const light = isGirl ? "#7d543d" : "#eed69c";
+    const dark = isGirl ? "#3d251a" : "#a5834d";
+    const eye = isGirl ? "#6b8250" : "#4a90d9";
+    const eyeHi = isGirl ? "#b7c98e" : "#a8d4f7";
+
     poly(g, [[2,6],[7,2],[13,1],[20,3],[24,7],[25,13],[25,15],[28,17],[25,19],[24,22],[21,25],[14,26],[8,23],[5,18],[1,15]], ink);
-    poly(g, [[8,8],[18,6],[23,9],[24,14],[25,16],[27,17],[24,18],[24,21],[21,24],[15,25],[11,22],[9,17]], "#e8ac8b");
-    poly(g, [[16,9],[22,9],[23,13],[24,15],[22,16],[21,19],[16,18],[14,15]], "#f5c29f");
-    b(26, 16, 1, 1, "#ffdab2"); b(23, 18, 2, 1, "#d8967f"); b(19, 23, 3, 1, "#ffcfac");
+    poly(g, [[8,8],[18,6],[23,9],[24,14],[25,16],[27,17],[24,18],[24,21],[21,24],[15,25],[11,22],[9,17]], "#e9af8f");
+    poly(g, [[16,9],[22,9],[23,13],[24,15],[22,16],[21,19],[16,18],[14,15]], isGirl ? "#f7d0ba" : "#f5cbb0");
+    px(g, 26, 16, 1, 1, "#ffe0bd");
+    px(g, 23, 18, 2, 1, "#d99a82");
+    px(g, 19, 23, 3, 1, "#ffd4b6");
     poly(g, [[1,6],[7,2],[15,0],[22,3],[25,6],[24,9],[21,9],[20,11],[17,10],[14,14],[12,14],[10,18],[7,19],[4,16],[1,15]], dark);
     poly(g, [[2,7],[7,2],[14,1],[20,3],[23,5],[24,7],[20,7],[18,9],[15,8],[12,12],[9,12],[7,15],[3,14]], hair);
-    line(g, 4, 7, 9, 4, light); line(g, 9, 4, 15, 3, light); line(g, 15, 3, 20, 5, light);
-    line(g, 10, 7, 15, 5, light); b(18, 6, 3, 1, light);
-    if (girl) {
+    line(g, 4, 7, 9, 4, light);
+    line(g, 9, 4, 15, 3, light);
+    line(g, 15, 3, 20, 5, light);
+    if (isGirl) {
       poly(g, [[2,10],[8,12],[9,15],[6,18],[8,22],[11,26],[10,30],[7,32],[6,29],[3,29],[5,26],[2,22],[3,18],[0,16]], dark);
-      line(g, 4, 13, 4, 17, hair); line(g, 5, 21, 8, 26, hair);
-      b(7, 26, 4, 2, "#c8908a"); b(7, 28, 2, 2, hair);
-      line(g, 8, 6, 11, 4, "#c58a63");
+      line(g, 4, 13, 4, 17, hair);
+      line(g, 5, 21, 8, 26, hair);
+      px(g, 7, 26, 4, 2, "#8f6142");
     } else {
-      b(4, 3, 4, 2, light); b(1, 7, 3, 2, hair); b(2, 14, 3, 3, hair);
-      b(12, 8, 4, 1, "#f7d99a");
+      px(g, 4, 3, 4, 2, light);
+      px(g, 1, 7, 3, 2, hair);
+      px(g, 12, 8, 4, 1, "#f4e0ac");
     }
-    b(8, 14, 4, 4, "#d59076"); b(9, 14, 3, 2, "#f1bc96");
-    b(10, 16, 1, 1, "#bb7d6b"); b(18, 11, 5, 1, dark);
-    b(19, 13, 5, 2, "#fff0cf"); b(21, 13, 2, 2, girl ? "#919b66" : "#77aed0");
-    b(23, 13, 1, 2, "#424550"); b(21, 13, 1, 1, girl ? "#c3cb8b" : "#c3e6ee");
-    b(16, 18, 3, 1, "#e7a08a"); b(22, 20, 3, 1, "#a87268");
-    b(22, 21, 2, 1, "#f9c7a6");
+    px(g, 8, 14, 4, 4, "#d59076");
+    px(g, 9, 14, 3, 2, "#f1bc96");
+    px(g, 18, 11, 5, 1, dark);
+    px(g, 19, 13, 5, 2, "#fff5e4");
+    px(g, 21, 13, 2, 2, eye);
+    px(g, 23, 13, 1, 2, "#2a2e38");
+    px(g, 21, 13, 1, 1, eyeHi);
+    px(g, 16, 18, 3, 1, isGirl ? "#eb9d98" : "#e5a08b");
+    px(g, 22, 20, 3, 1, "#b0746b");
+    // Subtle smile glint (braces glint for Denis!)
+    px(g, 22, 20, 1, 1, isGirl ? "#f8d4bc" : "#d8e8f8");
   }
 
-  function actor(g, girl, lift, pulse) {
+  function paintActor(g, isGirl, lift, pulse) {
     g.save();
     g.translate(0, -lift);
-    const outline = girl ? "#594052" : "#444c5b";
-    const cloth = girl ? "#d69494" : "#c4ccca";
-    const lit = girl ? "#f1b3a5" : "#e9e2d4";
-    poly(g, [[45,40],[53,38],[60,41],[77,42],[90,47],[103,54],[104,59],[41,59],[40,51]], outline);
-    poly(g, [[43,48],[51,41],[59,42],[74,43],[85,47],[101,53],[97,58],[41,57]], cloth);
-    poly(g, [[46,46],[52,42],[59,43],[65,43],[70,48],[65,52],[52,51],[46,53]], lit);
-    line(g, 43, 53, 50, 51, girl ? "#bd7e84" : "#9caaaf");
-    poly(g, [[48,36],[58,35],[59,41],[64,43],[59,46],[52,44],[48,42]], "#d49881");
-    line(g, 49, 41, 57, 45, "#f6c6a3"); line(g, 57, 45, 63, 43, "#f9d1b2");
-    g.save(); g.translate(35, 17); head(g, girl); g.restore();
-    // A bent elbow meets the fingers on the lower corner of the phone.
-    poly(g, [[56,47],[59,44],[65,45],[71,48],[77,44],[83,35],[87,36],[86,42],[78,51],[73,54],[67,53]], "#bb8277");
-    poly(g, [[58,47],[62,45],[67,47],[72,50],[77,47],[84,36],[87,37],[85,41],[77,50],[73,52],[68,51]], "#f3be9b");
-    line(g, 75, 49, 83, 39, "#ffcfaa");
-    const screen = ["#abdbd7", "#bde6da", "#d1eedb"][pulse];
-    oval(g, 84, 31, 12, 10, ["#c2fff208","#c2fff20c","#c2fff210"][pulse]);
-    poly(g, [[79,24],[87,23],[91,35],[90,38],[84,39]], "#394453");
-    poly(g, [[80,25],[86,24],[89,34],[84,35]], screen);
-    line(g, 81, 26, 84, 34, "#e5fff1"); line(g, 83, 27, 86, 27, "#76a6aa");
-    line(g, 84, 30, 87, 30, "#88babc"); box(g, 86, 36, 2, 1, "#a9b5b0");
-    box(g, 88, 34, 3, 3, "#f3bc97"); box(g, 87, 37, 3, 2, "#dc9b85");
+    const outline = isGirl ? "#4f3648" : "#3a4556";
+    const cloth = isGirl ? "#c9858d" : "#bcc6cc";
+    const lit = isGirl ? "#e9aba2" : "#e8e3d9";
+    poly(g, [[45,36],[53,34],[60,37],[77,38],[90,43],[103,50],[104,55],[41,55],[40,47]], outline);
+    poly(g, [[43,44],[51,37],[59,38],[74,39],[85,43],[101,49],[97,54],[41,53]], cloth);
+    poly(g, [[46,42],[52,38],[59,39],[65,39],[70,44],[65,48],[52,47],[46,49]], lit);
+    poly(g, [[48,32],[58,31],[59,37],[64,39],[59,42],[52,40],[48,38]], "#d49881");
+    g.save();
+    g.translate(35, 13);
+    paintHead(g, isGirl);
+    g.restore();
+
+    // Arm holding smartphone
+    poly(g, [[56,43],[59,40],[65,41],[71,44],[77,40],[83,31],[87,32],[86,38],[78,47],[73,50],[67,49]], "#bb8277");
+    poly(g, [[58,43],[62,41],[67,43],[72,46],[77,43],[84,32],[87,33],[85,37],[77,46],[73,48],[68,47]], isGirl ? "#f7d0ba" : "#f5cbb0");
+    const screen = ["#b0e0de", "#c5ebe2", "#d8f2e4"][pulse];
+    oval(g, 84, 27, 12, 10, ["#c2fff20a", "#c2fff210", "#c2fff214"][pulse]);
+    poly(g, [[79,20],[87,19],[91,31],[90,34],[84,35]], "#354050");
+    poly(g, [[80,21],[86,20],[89,30],[84,31]], screen);
+    line(g, 81, 22, 84, 30, "#effff7");
+    line(g, 83, 23, 86, 23, "#6d9da4");
+    line(g, 84, 26, 87, 26, "#84b8bc");
+    px(g, 88, 30, 3, 3, isGirl ? "#f7d0ba" : "#f5cbb0");
+    px(g, 87, 33, 3, 2, "#dc9b85");
     g.restore();
   }
 
-  function quilt(g, girl) {
-    const top = [[52,64],[56,59],[60,58],[65,54],[76,54],[83,51],[93,50],[101,46],[113,45],[126,43],[141,42],[154,44],[163,44],[179,48]];
-    const base = girl ? "#ab6c7d" : "#4b737e";
-    const lit = girl ? "#edaaa3" : "#aac6bb";
-    const seam = girl ? "#bf8290" : "#577f88";
-    poly(g, [...top, [180,70], [52,70]], base);
+  function paintQuilt(g, isGirl) {
+    const top = [[52,58],[56,53],[60,52],[65,48],[76,48],[83,45],[93,44],[101,40],[113,39],[126,37],[141,36],[154,38],[163,38],[179,42]];
+    const base = isGirl ? "#9f6072" : "#3f6573";
+    const lit = isGirl ? "#e9a5a0" : "#9dc0b6";
+    const seam = isGirl ? "#b47484" : "#4b7480";
+    poly(g, [...top, [180, 64], [52, 64]], base);
     for (let i = 1; i < top.length; i++) {
-      const [x0,y0] = top[i-1], [x1,y1] = top[i];
+      const [x0, y0] = top[i - 1];
+      const [x1, y1] = top[i];
       for (let x = x0; x < x1 + (i === top.length - 1 ? 1 : 0); x++) {
-        const y = Math.round(y0 + (y1-y0) * (x-x0) / (x1-x0));
-        box(g, x, y, 1, 3, seam); box(g, x, y, 1, 1, lit);
+        const y = Math.round(y0 + (y1 - y0) * (x - x0) / (x1 - x0));
+        px(g, x, y, 1, 3, seam);
+        px(g, x, y, 1, 1, lit);
         const fold = (x - 55) % 26;
-        if (fold === 4 || fold === 5) box(g, x, y+3, 1, 65-y, seam);
-        if (!girl && fold === 7) box(g, x, y+4, 1, 65-y, "#40646e");
+        if (fold === 4 || fold === 5) px(g, x, y + 3, 1, 59 - y, seam);
       }
     }
-    if (girl) {
+    if (isGirl) {
       for (let x = 77; x < W - 2; x += 16) {
-        const y = 59 + (x % 32 === 13 ? 1 : -2);
-        line(g,x-2,y,x,y-2,"#d69a9d"); line(g,x,y-2,x+2,y,"#d69a9d");
-        line(g,x+2,y,x,y+2,"#cb8995"); line(g,x,y+2,x-2,y,"#cb8995");
+        const y = 54 + (x % 32 === 13 ? 1 : -2);
+        line(g, x - 2, y, x, y - 2, "#d29298");
+        line(g, x, y - 2, x + 2, y, "#d29298");
+        line(g, x + 2, y, x, y + 2, "#c68190");
+        line(g, x, y + 2, x - 2, y, "#c68190");
       }
     } else {
-      box(g, 68, 60, 112, 2, "#739694"); box(g, 63, 63, 117, 1, "#87a8a3");
+      px(g, 68, 55, 112, 2, "#6c8f8e");
+      px(g, 63, 58, 117, 1, "#80a39f");
     }
-    box(g, 54, 67, 126, 2, girl ? "#905a6d" : "#3b606d");
-    box(g, 54, 69, 126, 1, girl ? "#775064" : "#385463");
+    px(g, 54, 61, 126, 2, isGirl ? "#845064" : "#305260");
+    px(g, 54, 63, 126, 1, isGirl ? "#6d4558" : "#294654");
   }
 
-  function bedroom(canvas, girl) {
+  function createBedroomRenderer(canvas, isGirl) {
     const g = canvas.getContext("2d");
     g.imageSmoothingEnabled = false;
-    const back = surface(), front = surface();
-    paintRoom(back.getContext("2d"), girl);
-    quilt(front.getContext("2d"), girl);
-    if (girl) g.setTransform(-1, 0, 0, 1, W, 0);
-    let last = -1;
-    return (step, still) => {
-      const phase = still ? 0 : (step + (girl ? 5 : 0)) % 16;
+    const back = makeCanvas(W, H);
+    const front = makeCanvas(W, H);
+    paintRoomBackdrop(back.getContext("2d"), isGirl);
+    paintQuilt(front.getContext("2d"), isGirl);
+    if (isGirl) g.setTransform(-1, 0, 0, 1, W, 0);
+    let lastKey = -1;
+    return function draw(tick, still) {
+      const phase = still ? 0 : (tick + (isGirl ? 5 : 0)) % 16;
       const lift = !still && phase >= 6 && phase < 11 ? 1 : 0;
-      const pulse = still ? 1 : [0,0,1,1,2,2,1,1][phase % 8];
+      const pulse = still ? 1 : [0, 0, 1, 1, 2, 2, 1, 1][phase % 8];
       const key = lift * 3 + pulse;
-      if (last === key) return;
-      last = key;
-      g.drawImage(back, 0, 0); actor(g, girl, lift, pulse); g.drawImage(front, 0, 0);
+      if (key === lastKey) return;
+      lastKey = key;
+      g.drawImage(back, 0, 0);
+      paintActor(g, isGirl, lift, pulse);
+      g.drawImage(front, 0, 0);
     };
   }
 
-  function avatar(canvas) {
+  function drawDenisAvatar(canvas) {
     const g = canvas.getContext("2d");
     g.imageSmoothingEnabled = false;
-    box(g, 0, 0, 34, 34, "#728b97"); box(g, 0, 22, 34, 12, "#587080");
-    poly(g, [[0,34],[2,29],[10,24],[18,24],[29,29],[32,34]], "#ece0c8");
-    box(g, 12, 23, 8, 4, "#c9947a");
-    g.save(); g.translate(2, 1); head(g, false); g.restore();
-  }
-
-  function element(tag, cls, text) {
-    const el = document.createElement(tag);
-    if (cls) el.className = cls;
-    if (text !== undefined) el.textContent = text;
-    return el;
-  }
-
-  function start({layer, reducedMotion = false, play = () => {}}) {
-    if (sessions.has(layer)) return sessions.get(layer);
-    let resolve;
-    const result = new Promise(done => { resolve = done; });
-    sessions.set(layer, result);
-
-    const root = element("article", "vk-scene");
-    root.setAttribute("role", "dialog");
-    root.setAttribute("aria-modal", "true");
-    root.setAttribute("aria-label", "Первое знакомство · ВКонтакте");
-    root.tabIndex = -1;
-    root.innerHTML = [
-      '<header class="vk-header"><div class="vk-identity"><canvas class="vk-avatar" width="34" height="34" aria-hidden="true"></canvas>',
-      '<div class="vk-contact"><div class="vk-name"><strong>Денис Михайлов</strong><span class="vk-online"><i></i>онлайн</span></div>',
-      '<p>Первое знакомство · ВКонтакте</p></div></div><button type="button" class="vk-skip">Пропустить</button></header>',
-      '<div class="vk-rooms"></div>',
-      '<div class="vk-feed" role="log" aria-label="Переписка" aria-live="polite" aria-relevant="additions" tabindex="0"></div>',
-      '<footer class="vk-composer"><div class="vk-status" role="status"></div><p class="vk-ending" hidden></p>',
-      '<button class="vk-send" type="button"><span class="vk-send-text"></span><span class="vk-send-icon" aria-hidden="true"></span></button></footer>'
-    ].join("");
-    const get = cls => root.querySelector("." + cls);
-    const feed = get("vk-feed"), status = get("vk-status"), caption = get("vk-ending");
-    const send = get("vk-send"), label = get("vk-send-text"), skip = get("vk-skip");
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const quiet = () => reducedMotion || mq.matches;
-    const rooms = ["Денис", "Даша"].map((name, i) => {
-      const figure = element("figure", "vk-bedroom"), canvas = surface();
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", i
-        ? "Даша с каштановыми волосами смотрит в телефон. Над кроватью горит гирлянда."
-        : "Светловолосый Денис смотрит в телефон. Рядом тёплая лампа, за окном вечер.");
-      figure.append(canvas, element("figcaption", "", name)); get("vk-rooms").append(figure);
-      return bedroom(canvas, i === 1);
-    });
-    avatar(get("vk-avatar"));
-    const listeners = new AbortController();
-    const on = (target, type, fn, capture = false) => target.addEventListener(type, fn, {capture, signal: listeners.signal});
-    let step = 0, phase = "ready", disposed = false, timer = null, artTimer = null, tick = 0;
-    function art() {
-      clearTimeout(artTimer); artTimer = null;
-      const still = quiet();
-      root.classList.toggle("vk-still", still);
-      if (disposed || document.hidden || phase === "closing") return;
-      rooms.forEach(draw => draw(tick, still));
-      if (!still) artTimer = setTimeout(() => { tick++; art(); }, 280);
+    if (window.PixelSprites && typeof window.PixelSprites.drawPortrait16 === "function") {
+      try {
+        const scratch = makeCanvas(20, 20);
+        const sctx = scratch.getContext("2d");
+        window.PixelSprites.drawPortrait16(sctx, { who: "denis", season: "winter" }, 0);
+        g.drawImage(scratch, 0, 0, 20, 20, 0, 0, canvas.width, canvas.height);
+        return;
+      } catch (_) {}
     }
+    px(g, 0, 0, 34, 34, "#5f7a8a");
+    px(g, 0, 22, 34, 12, "#465e70");
+    poly(g, [[0, 34], [2, 29], [10, 24], [18, 24], [29, 29], [32, 34]], "#e8eaee");
+    px(g, 12, 23, 8, 4, "#c9947a");
+    g.save();
+    g.translate(2, 1);
+    paintHead(g, false);
+    g.restore();
+  }
 
-    // One sound per event; no synthesis, looping or per-character sound spam.
-    // Request the public event first. In v1 its real three-take recording is named
-    // "type_click". Only fall back if the host explicitly reports that nothing played.
-    function sound(key) {
-      const result = play(key);
-      const events = window.SFX_DATA?.events;
-      if (key === "ui_type" && events && !events.includes(key) && events.includes("type_click")) {
-        Promise.resolve(result).then(played => {
-          if (played === false && !disposed && window.Foley?.stats?.().enabled !== false) play("type_click");
-        });
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  let activeDialog = null;
+  let activeCleanup = null;
+
+  function close() {
+    if (activeCleanup) {
+      const fn = activeCleanup;
+      activeCleanup = null;
+      fn(true);
+    }
+  }
+
+  function isOpen() {
+    return Boolean(activeDialog && activeDialog.open);
+  }
+
+  function show(onDone, opts) {
+    if (isOpen()) return;
+    const cfg = (window.LOVE_DATA && window.LOVE_DATA.vkIntro) || DEFAULT_DATA;
+    const headerName = cfg.headerName || DEFAULT_DATA.headerName;
+    const headerStatus = cfg.headerStatus || DEFAULT_DATA.headerStatus;
+    const dateLabel = cfg.date || DEFAULT_DATA.date;
+    const leftLabel = cfg.leftLabel || DEFAULT_DATA.leftLabel;
+    const rightLabel = cfg.rightLabel || DEFAULT_DATA.rightLabel;
+    const initialMessages = Array.isArray(cfg.initialMessages) ? cfg.initialMessages : DEFAULT_DATA.initialMessages;
+    const turns = Array.isArray(cfg.turns) ? cfg.turns : DEFAULT_DATA.turns;
+    const finishButton = cfg.finishButton || DEFAULT_DATA.finishButton;
+    const outroNote = cfg.outroNote || DEFAULT_DATA.outroNote;
+    const playCue = (opts && typeof opts.playSfx === "function")
+      ? opts.playSfx
+      : (k) => { try { if (typeof window.__playUiCue === "function") window.__playUiCue(k); } catch (_) {} };
+
+    const dialog = el("dialog", "vk-intro-scene");
+    dialog.setAttribute("aria-label", "Первое знакомство · ВКонтакте");
+    dialog.innerHTML = [
+      '<article class="vk-card">',
+      '  <header class="vk-header">',
+      '    <div class="vk-identity">',
+      '      <canvas class="vk-avatar" width="34" height="34" aria-hidden="true"></canvas>',
+      '      <div class="vk-contact">',
+      '        <div class="vk-name"><strong class="vk-name-text"></strong><span class="vk-online"><i></i><span class="vk-status-text"></span></span></div>',
+      '        <p class="vk-date-text"></p>',
+      '      </div>',
+      '    </div>',
+      '    <button type="button" class="vk-skip">Пропустить</button>',
+      '  </header>',
+      '  <div class="vk-rooms"></div>',
+      '  <div class="vk-feed" role="log" aria-label="Переписка ВКонтакте" aria-live="polite" tabindex="0"></div>',
+      '  <footer class="vk-composer">',
+      '    <div class="vk-typing" role="status"></div>',
+      '    <p class="vk-ending" hidden></p>',
+      '    <button type="button" class="vk-send"><span class="vk-send-text"></span><span class="vk-send-icon" aria-hidden="true"></span></button>',
+      '  </footer>',
+      '</article>'
+    ].join("");
+
+    const q = (sel) => dialog.querySelector(sel);
+    q(".vk-name-text").textContent = headerName;
+    q(".vk-status-text").textContent = headerStatus;
+    q(".vk-date-text").textContent = dateLabel;
+
+    const avatar = q(".vk-avatar");
+    drawDenisAvatar(avatar);
+
+    const roomsWrap = q(".vk-rooms");
+    const roomPainters = [
+      { label: leftLabel, girl: false },
+      { label: rightLabel, girl: true }
+    ].map(({ label, girl }) => {
+      const fig = el("figure", "vk-bedroom");
+      const cv = makeCanvas(W, H);
+      cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", girl
+        ? "Даша в уютной комнате смотрит в телефон под гирляндой."
+        : "Денис в вечерней комнате смотрит в телефон у лампы.");
+      fig.append(cv, el("figcaption", "", label));
+      roomsWrap.append(fig);
+      return createBedroomRenderer(cv, girl);
+    });
+
+    const feed = q(".vk-feed");
+    const typingEl = q(".vk-typing");
+    const endingEl = q(".vk-ending");
+    const sendBtn = q(".vk-send");
+    const sendText = q(".vk-send-text");
+    const skipBtn = q(".vk-skip");
+
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let step = 0;
+    let phase = "ready";
+    let timer = null;
+    let artTimer = null;
+    let tick = 0;
+    let disposed = false;
+
+    function animateRooms() {
+      clearTimeout(artTimer);
+      artTimer = null;
+      const still = mq.matches;
+      dialog.classList.toggle("vk-still", still);
+      if (disposed || document.hidden || phase === "closing") return;
+      roomPainters.forEach((paint) => paint(tick, still));
+      if (!still) {
+        artTimer = setTimeout(() => { tick += 1; animateRooms(); }, 300);
       }
     }
-    function bubble(msg, mine = false) {
-      const nearEnd = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 24;
-      const row = element("div", "vk-bubble " + (mine ? "vk-out" : "vk-in"));
-      row.append(element("span", "vk-speaker", mine ? "Даша: " : "Денис: "));
+
+    function appendBubble(msg, isMine) {
+      const row = el("div", "vk-bubble " + (isMine ? "vk-out" : "vk-in"));
       if (msg.quote) {
-        const quote = element("div", "vk-quote");
-        quote.setAttribute("aria-hidden", "true");
-        quote.append(element("b", "", contact), element("span", "", "Мне показалось или ты хочешь по..."));
+        const quote = el("div", "vk-quote");
+        quote.append(el("b", "", headerName), el("span", "", msg.quote));
         row.append(quote);
       }
-      const time = element("time", "vk-time", msg.time);
-      time.dateTime = msg.time;
-      if (mine) {
-        const ticks = element("i", "vk-ticks");
-        ticks.setAttribute("aria-hidden", "true"); time.append(ticks);
+      const lineSpan = el("span", "vk-line", msg.text);
+      row.append(lineSpan);
+      if (msg.time) {
+        const tEl = el("time", "vk-time", msg.time);
+        tEl.dateTime = msg.time;
+        if (isMine) {
+          const ticks = el("i", "vk-ticks");
+          ticks.setAttribute("aria-hidden", "true");
+          tEl.append(ticks);
+        }
+        row.append(tEl);
       }
-      row.append(element("span", "vk-line", msg.text), time);
       feed.append(row);
-      if (mine || nearEnd) feed.scrollTop = feed.scrollHeight;
-    }
-    function typing(name) {
-      const dots = element("span", "vk-dots", "...");
-      status.replaceChildren(document.createTextNode(name + " печатает"), dots);
-    }
-    function ready() {
-      if (step === turns.length) {
-        phase = "final";
-        root.classList.add("vk-final");
-        status.hidden = true; caption.textContent = ending; caption.hidden = false;
-        label.textContent = "Начать 2026 год"; send.setAttribute("aria-label", label.textContent);
-      } else {
-        phase = "ready"; typing("Даша");
-        label.textContent = turns[step].text; send.setAttribute("aria-label", "Отправить: " + label.textContent);
-      }
-      send.disabled = false;
+      feed.scrollTop = feed.scrollHeight;
     }
 
-    function dispose() {
+    function setTyping(text) {
+      typingEl.textContent = text;
+    }
+
+    function refreshComposer() {
+      if (step >= turns.length) {
+        phase = "final";
+        dialog.classList.add("vk-final");
+        typingEl.hidden = true;
+        endingEl.textContent = outroNote;
+        endingEl.hidden = false;
+        sendText.textContent = finishButton;
+        sendBtn.setAttribute("aria-label", finishButton);
+      } else {
+        phase = "ready";
+        setTyping("Твой ответ:");
+        sendText.textContent = turns[step].send;
+        sendBtn.setAttribute("aria-label", "Отправить: " + turns[step].send);
+      }
+      sendBtn.disabled = false;
+    }
+
+    function finish(silent) {
       if (disposed) return;
       disposed = true;
-      clearTimeout(timer); clearTimeout(artTimer); listeners.abort();
-      root.remove(); layer.hidden = true;
-      sessions.delete(layer); resolve();
+      activeCleanup = null;
+      clearTimeout(timer);
+      clearTimeout(artTimer);
+      window.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("visibilitychange", animateRooms);
+      if (mq.removeEventListener) mq.removeEventListener("change", animateRooms);
+      if (dialog.open) {
+        try { dialog.close(); } catch (_) {}
+      }
+      dialog.remove();
+      if (activeDialog === dialog) activeDialog = null;
+      if (!silent && typeof onDone === "function") onDone();
     }
-    function skipNow() { if (!disposed) { sound("ui_confirm"); dispose(); } }
+
+    function skipNow() {
+      if (disposed) return;
+      playCue("confirm");
+      finish(false);
+    }
+
     function advance() {
       if (disposed || phase === "typing" || phase === "closing") return;
       if (phase === "final") {
-        sound("ui_confirm");
-        if (quiet()) { dispose(); return; }
-        phase = "closing"; clearTimeout(artTimer); send.disabled = true;
-        root.classList.add("vk-leaving"); timer = setTimeout(dispose, 200);
-        return;
-      }
-      phase = "typing";
-      const turn = turns[step++];
-      bubble(turn, true); sound("ui_type");
-      send.disabled = true; label.textContent = "Ждём ответ"; send.setAttribute("aria-label", label.textContent);
-      typing("Денис");
-      function respond(i) {
-        const msg = turn.replies[i];
-        timer = setTimeout(() => {
-          bubble(msg); sound("ui_dialogue");
-          if (i + 1 < turn.replies.length) respond(i + 1);
-          else ready();
-        }, quiet() ? 160 : (i ? 320 : 430) + Math.min(msg.text.length * 8, 400));
-      }
-      respond(0);
-    }
-    function keys(e) {
-      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); skipNow(); return; }
-      if (e.key === "Tab") {
-        const items = send.disabled ? [skip, feed] : [skip, feed, send];
-        const from = document.activeElement;
-        if ((e.shiftKey && from === items[0]) || (!e.shiftKey && from === items.at(-1)) || !root.contains(from)) {
-          e.preventDefault(); (e.shiftKey ? items.at(-1) : items[0]).focus({preventScroll:true});
+        playCue("confirm");
+        if (mq.matches) {
+          finish(false);
+          return;
         }
+        phase = "closing";
+        sendBtn.disabled = true;
+        dialog.classList.add("vk-leaving");
+        timer = setTimeout(() => finish(false), 180);
         return;
       }
-      const activate = e.key === "Enter" || e.key === " " || e.code === "Space";
-      if (!activate && !(e.code === "KeyE" || ["e","E","у","У"].includes(e.key))) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      if (!e.repeat) (activate && e.target === skip ? skipNow : advance)();
+      const turn = turns[step++];
+      phase = "typing";
+      appendBubble({ text: turn.send, time: turn.sendTime, quote: turn.quote || "" }, true);
+      playCue("click");
+      sendBtn.disabled = true;
+      sendText.textContent = "Ждём ответ...";
+      setTyping(headerName + " печатает...");
+
+      const replies = Array.isArray(turn.replies) ? turn.replies : [];
+      if (!replies.length) {
+        refreshComposer();
+        return;
+      }
+      function sendReply(idx) {
+        const rep = replies[idx];
+        const delay = mq.matches ? 160 : (idx === 0 ? 480 : 380);
+        timer = setTimeout(() => {
+          if (disposed) return;
+          appendBubble({ text: rep.text, time: rep.time }, false);
+          playCue("blip");
+          if (idx + 1 < replies.length) sendReply(idx + 1);
+          else refreshComposer();
+        }, delay);
+      }
+      sendReply(0);
     }
-    on(send, "click", advance); on(skip, "click", skipNow); on(window, "keydown", keys, true);
-    on(window, "pagehide", dispose); on(document, "visibilitychange", art); on(mq, "change", art);
-    layer.append(root); layer.hidden = false;
-    art(); bubble(opening); sound("ui_dialogue"); ready();
-    send.focus({preventScroll:true});
-    return result;
+
+    function onKey(e) {
+      if (!isOpen() || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        skipNow();
+        return;
+      }
+      if (e.key === "Enter" || e.key === " " || e.code === "Space" || e.code === "KeyE") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) {
+          if (document.activeElement === skipBtn && (e.key === "Enter" || e.key === " ")) skipNow();
+          else advance();
+        }
+      }
+    }
+
+    sendBtn.addEventListener("click", advance);
+    skipBtn.addEventListener("click", skipNow);
+    dialog.addEventListener("cancel", (e) => { e.preventDefault(); skipNow(); });
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("visibilitychange", animateRooms);
+    if (mq.addEventListener) mq.addEventListener("change", animateRooms);
+
+    activeDialog = dialog;
+    activeCleanup = finish;
+    document.body.append(dialog);
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+
+    initialMessages.forEach((m) => appendBubble({ text: m.text, time: m.time }, m.from === "dasha"));
+    refreshComposer();
+    animateRooms();
+    sendBtn.focus({ preventScroll: true });
   }
 
-  window.VKIntro = {start};
+  window.VKIntro = { show, isOpen, close };
 })();

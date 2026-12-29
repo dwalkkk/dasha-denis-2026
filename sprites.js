@@ -889,21 +889,21 @@
     };
     const dot = (x, y, col) => drawRect(x, y, 1, 1, col);
 
-    // Golden-brown mackerel tabby Scottish Straight palette (photo_33, photo_34)
-    const OUT   = "#261b14";
-    const DARK  = "#59412b"; // stripes, "M", tail rings
-    const MID   = "#a8845c"; // golden-brown coat
-    const LIGHT = "#c9a67c"; // warm highlight
-    const CREAM = "#e8dcc8"; // chin, chest, belly
-    const EARIN = "#d9a29a"; // inner upright pointed ear
-    const NOSE  = "#c97b63";
-    const EYE   = "#7b8c3b"; // golden-green eyes
-    const EYEDK = "#3e471b";
+    // Golden-brown mackerel tabby Scottish Straight palette (soft Stardew warm-brown outlines!)
+    const OUT   = "#3d2418";
+    const DARK  = "#614229"; // stripes, "M", tail rings
+    const MID   = "#b58d60"; // warm golden-brown coat
+    const LIGHT = "#d6b285"; // sunlit highlight
+    const CREAM = "#f2e7d5"; // soft cream chin, chest, belly
+    const EARIN = "#e3a89d"; // warm pink inner upright pointed ear
+    const NOSE  = "#d17e66";
+    const EYE   = "#859c3b"; // golden-green eyes
+    const EYEDK = "#3e4d1b";
     const f = frame & 3;
     const bob = (!isSit && (f === 1 || f === 3)) ? -1 : 0;
 
     if (view === "side") {
-      // Ringed animated tail
+      // Curved ringed animated tail
       const ty = 22 + bob + (isSit ? 1 : 0);
       drawRect(5, ty - 2 + tailWag, 5, 3, OUT);
       drawRect(6, ty - 1 + tailWag, 3, 1, MID);
@@ -912,32 +912,35 @@
       drawRect(5, ty - 4 + tailWag, 1, 2, DARK);
       dot(5, ty - 3 + tailWag, LIGHT);
 
-      // Paws (sole strictly on y=30)
+      // Soft rounded paws (sole strictly on y=30)
       const st = isSit ? 0 : (f === 1 ? 2 : f === 3 ? -2 : 0);
       drawRect(10 - st, 27, 3, 4, OUT); drawRect(11 - st, 28, 1, 2, DARK);
       drawRect(18 + st, 27, 3, 4, OUT); drawRect(19 + st, 28, 1, 2, LIGHT);
       dot(11 - st, 30, CREAM); dot(19 + st, 30, CREAM);
 
-      // Torso with mackerel tabby stripes
+      // Rounded torso with mackerel tabby stripes
       const by = isSit ? 21 : 22 + bob;
-      drawRect(9, by, 13, 7, OUT);
+      drawRect(10, by, 11, 7, OUT);
+      drawRect(9, by + 1, 13, 5, OUT);
       drawRect(10, by + 1, 11, 5, MID);
-      drawRect(10, by + 4, 11, 2, CREAM);
+      drawRect(11, by + 4, 9, 2, CREAM);
       drawRect(12, by + 1, 1, 4, DARK);
       drawRect(15, by + 1, 1, 4, DARK);
       drawRect(18, by + 1, 1, 3, DARK);
-      drawRect(11, by + 1, 9, 1, LIGHT);
+      drawRect(11, by + 1, 8, 1, LIGHT);
 
-      // Head with UPRIGHT pointed ears (Scottish Straight, NOT folded!)
+      // Rounded head with UPRIGHT pointed ears (Scottish Straight, NOT folded!)
       const hx = 15, hy = (isSit ? 14 : 15) + bob;
-      drawRect(hx, hy, 10, 9, OUT);
+      drawRect(hx + 1, hy, 8, 9, OUT);
+      drawRect(hx, hy + 1, 10, 7, OUT);
       drawRect(hx + 1, hy + 1, 8, 7, MID);
-      // Upright ears!
-      drawRect(hx + 1, hy - 3, 3, 4, OUT); dot(hx + 2, hy - 2, MID); dot(hx + 2, hy - 1, EARIN);
-      drawRect(hx + 6, hy - 3, 3, 4, OUT); dot(hx + 7, hy - 2, MID); dot(hx + 7, hy - 1, EARIN);
+      drawRect(hx + 2, hy + 1, 6, 2, LIGHT);
+      // Pointed upright ears
+      drawRect(hx + 1, hy - 2, 3, 3, OUT); dot(hx + 2, hy - 3, OUT); dot(hx + 2, hy - 2, MID); dot(hx + 2, hy - 1, EARIN);
+      drawRect(hx + 6, hy - 2, 3, 3, OUT); dot(hx + 7, hy - 3, OUT); dot(hx + 7, hy - 2, MID); dot(hx + 7, hy - 1, EARIN);
       // Forehead tabby mark & cream muzzle
       dot(hx + 5, hy + 1, DARK); dot(hx + 6, hy + 2, DARK);
-      drawRect(hx + 5, hy + 5, 5, 3, CREAM);
+      drawRect(hx + 5, hy + 5, 4, 3, CREAM);
       dot(hx + 9, hy + 5, NOSE);
       if (isBlink) {
         drawRect(hx + 6, hy + 4, 2, 1, OUT);
@@ -960,12 +963,13 @@
     dot(tx + 1, 23 + bob, DARK);
     dot(tx + 1, 25 + bob, DARK);
 
-    // Body
+    // Rounded body
     const by = (isSit ? 21 : 22) + bob;
-    drawRect(11, by, 10, 7, OUT);
+    drawRect(12, by, 8, 7, OUT);
+    drawRect(11, by + 1, 10, 5, OUT);
     drawRect(12, by + 1, 8, 5, MID);
     if (!isBack) {
-      drawRect(14, by + 2, 4, 4, CREAM); // cream chest
+      drawRect(14, by + 2, 4, 4, CREAM);
       drawRect(12, by + 2, 2, 1, DARK);
       drawRect(18, by + 2, 2, 1, DARK);
       drawRect(12, by + 4, 2, 1, DARK);
@@ -975,20 +979,21 @@
       drawRect(13, by + 3, 6, 1, DARK);
       drawRect(13, by + 5, 6, 1, DARK);
     }
-    // Paws (sole strictly on y=30)
+    // Rounded paws (sole strictly on y=30)
     const lStep = isSit ? 0 : (f === 1 ? -1 : 0);
     const rStep = isSit ? 0 : (f === 3 ? -1 : 0);
     drawRect(12, 28 + lStep, 3, 3, OUT); drawRect(13, 29 + lStep, 1, 1, CREAM);
     drawRect(17, 28 + rStep, 3, 3, OUT); drawRect(18, 29 + rStep, 1, 1, CREAM);
 
-    // Head with UPRIGHT pointed ears (Scottish Straight!)
+    // Rounded Stardew head with UPRIGHT pointed ears
     const hy = (isSit ? 14 : 15) + bob;
-    drawRect(10, hy, 12, 9, OUT);
+    drawRect(11, hy, 10, 9, OUT);
+    drawRect(10, hy + 1, 12, 7, OUT);
     drawRect(11, hy + 1, 10, 7, MID);
     drawRect(12, hy + 1, 8, 2, LIGHT);
-    // Upright pointed ears!
-    drawRect(10, hy - 3, 4, 4, OUT); drawRect(11, hy - 2, 2, 3, MID); dot(11, hy - 1, EARIN); dot(11, hy - 2, LIGHT);
-    drawRect(18, hy - 3, 4, 4, OUT); drawRect(19, hy - 2, 2, 3, MID); dot(20, hy - 1, EARIN); dot(20, hy - 2, LIGHT);
+    // Pointed upright ears (softened outer tips)
+    drawRect(10, hy - 2, 4, 3, OUT); dot(11, hy - 3, OUT); drawRect(11, hy - 2, 2, 3, MID); dot(11, hy - 1, EARIN); dot(11, hy - 2, LIGHT);
+    drawRect(18, hy - 2, 4, 3, OUT); dot(20, hy - 3, OUT); drawRect(19, hy - 2, 2, 3, MID); dot(20, hy - 1, EARIN); dot(20, hy - 2, LIGHT);
 
     if (isBack) {
       drawRect(13, hy + 2, 6, 1, DARK);
@@ -1060,13 +1065,85 @@
     return { blink, f, now };
   }
 
+  const nanoCharDomIds = {
+    denis_winter: "dd-denis-winter",
+    dasha_winter: "dd-dasha-winter",
+    denis_summer: "dd-denis-summer",
+    dasha_summer: "dd-dasha-summer",
+    denis_amkar:  "dd-denis-amkar",
+  };
+  const nanoCharImgs = new Map();
+  const nanoCharCellCache = new Map();
+
+  function getNanoCharSheet(key) {
+    if (!nanoCharDomIds[key]) return null;
+    let img = nanoCharImgs.get(key);
+    if (!img) {
+      if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+        img = document.getElementById(nanoCharDomIds[key]);
+      }
+      if (!img && typeof Image !== "undefined") {
+        img = new Image();
+        img.decoding = "async";
+        img.src = "media/sprites/characters/" + key + "_32.png?v=11";
+      }
+      if (img) nanoCharImgs.set(key, img);
+    }
+    if (img && img.complete && img.naturalWidth >= 128 && img.naturalHeight >= 128) {
+      return img;
+    }
+    return null;
+  }
+
+  function resolveNanoCharKey(hero, seasonOrWinter, opts) {
+    const s = normSeason(seasonOrWinter);
+    const o = opts || {};
+    const forced = o.outfit || null;
+    const w = (!o.ignoreWardrobe && !forced) ? (o.wardrobeOverride || wardrobePrefs[hero]) : null;
+    const top = (w && w.top && w.top !== "auto") ? w.top : null;
+    if (hero === "denis") {
+      if (forced === "amkar" || s === "amkar" || top === "amkar_23") return "denis_amkar";
+      if (forced === "proposal" || s === "proposal" || s === "summer" || top === "summer_white" || top === "proposal_white") {
+        return "denis_summer";
+      }
+      return "denis_winter";
+    }
+    if (hero === "dasha") {
+      if (forced === "proposal" || s === "proposal" || s === "summer" || top === "summer_red") {
+        return "dasha_summer";
+      }
+      return "dasha_winter";
+    }
+    return null;
+  }
+
+  if (typeof Image !== "undefined" && typeof document !== "undefined") {
+    Object.keys(nanoCharDomIds).forEach(getNanoCharSheet);
+  }
+
+  function getNanoCellCanvas(key, row, col) {
+    const img = getNanoCharSheet(key);
+    if (!img) return null;
+    const ck = key + ":" + row + ":" + col;
+    let cv = nanoCharCellCache.get(ck);
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.width = 32;
+      cv.height = 32;
+      const g = cv.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, col * 32, row * 32, 32, 32, 0, 0, 32, 32);
+      nanoCharCellCache.set(ck, cv);
+    }
+    return cv;
+  }
+
   function drawCharacter(ctx, who, x, y, scale, frame, seasonOrWinter, flipX, dir, opts) {
     const hero = normHero(who);
     const o = opts || {};
     let d = dir || (flipX ? "left" : "right");
     if (d === "side") d = flipX ? "left" : "right";
     const { blink, f, now } = resolveBlinkAndFrame(hero, d, frame, o);
-    const cell = getProceduralCell(hero, seasonOrWinter, d, f, { ...o, blink, t: now });
     const sc = scale || 2;
     const unit32 = sc >= 1.95 ? 2 : 1;
     const drawW = 32 * unit32;
@@ -1077,6 +1154,35 @@
     const dx = snap(cx - 16 * unit32);
     const dy = snap(footY - 30 * unit32);
 
+    // Primary path: genuine Nano Banana 128x128 16-bit Stardew sheets!
+    if ((hero === "denis" || hero === "dasha") && !o.elder && normSeason(seasonOrWinter) !== "elder") {
+      const nanoKey = resolveNanoCharKey(hero, seasonOrWinter, o);
+      const nanoImg = nanoKey ? getNanoCharSheet(nanoKey) : null;
+      if (nanoImg) {
+        let row = 0;
+        if (d === "left" || d === "down_left" || d === "up_left") row = 1;
+        else if (d === "right" || d === "down_right" || d === "up_right") row = 2;
+        else if (d === "up") row = 3;
+        let col = 0;
+        if (f === 1) col = 1;
+        else if (f === 2) col = 0;
+        else if (f === 3) col = 3;
+        else if (f === 4) col = 0;
+        else if (blink && row === 0) col = 2;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(nanoImg, col * 32, row * 32, 32, 32, dx, dy, drawW, drawH);
+        // Optional subtle ring glow for Dasha in proposal mode
+        if (hero === "dasha" && o.ringGlow && row === 0) {
+          ctx.fillStyle = "#fff4b8";
+          ctx.fillRect(dx + 10 * unit32, dy + 21 * unit32, unit32, unit32);
+        }
+        ctx.restore();
+        return;
+      }
+    }
+
+    const cell = getProceduralCell(hero, seasonOrWinter, d, f, { ...o, blink, t: now });
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cell, 0, 0, 32, 32, dx, dy, drawW, drawH);
@@ -1127,6 +1233,11 @@
             : k.includes("amkar") ? "amkar"
               : k.includes("proposal") ? "proposal"
                 : "winter";
+    const nanoKey = resolveNanoCharKey(hero, season, {});
+    const nanoRow = row === 1 ? 1 : row === 2 ? 2 : row === 3 ? 3 : 0;
+    const nanoCol = (col === 5 || col === 6) && nanoRow === 0 ? 2 : 0;
+    const nanoCv = nanoKey ? getNanoCellCanvas(nanoKey, nanoRow, nanoCol) : null;
+    if (nanoCv) return nanoCv;
     const dir = row === 1 ? "left" : row === 2 ? "right" : row === 3 ? "up" : "down";
     const blink = col === 5 || col === 6;
     return getProceduralCell(hero, season, dir, 0, { blink, maskArms: maskSide || "none", ignoreWardrobe: false });
@@ -1190,9 +1301,13 @@
       return;
     }
 
-    // Seated pose: render upper torso + head crisp from procedural cell, then bent seated legs
+    // Seated pose: render upper torso + head crisp from Nano Banana (or procedural fallback), then bent seated legs
     const dir = lookDir === "left" ? "left" : (lookDir === "right" ? "right" : "down");
-    const cell = getProceduralCell(hero, seasonOrWinter, dir, 0, { blink, smile: true, t: now });
+    const nanoKey = resolveNanoCharKey(hero, seasonOrWinter, {});
+    const nanoRow = dir === "left" ? 1 : (dir === "right" ? 2 : 0);
+    const nanoCol = blink && nanoRow === 0 ? 2 : 0;
+    const cell = (nanoKey && getNanoCellCanvas(nanoKey, nanoRow, nanoCol))
+      || getProceduralCell(hero, seasonOrWinter, dir, 0, { blink, smile: true, t: now });
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cell, 0, 0, 32, 22, bx - 16 * unit, by - 25 * unit, 32 * unit, 22 * unit);
@@ -3080,7 +3195,9 @@
     const now = typeof t === "number" ? t : (typeof performance !== "undefined" ? performance.now() * 0.001 : 0);
     const wave = Math.sin(now * 4.8 + (hero === "dasha" ? 0 : 0.42));
     const lift = wave > 0.3 ? -2 : (wave < -0.3 ? 1 : 0);
-    const cell = getProceduralCell(hero, "winter", "down", 0, { smile: true, pose: wave > 0.35 ? "cheer" : "", t: now });
+    const cell = (hero === "denis" || hero === "dasha")
+      ? (getNanoCellCanvas(resolveNanoCharKey(hero, "winter", {}), 0, 0) || getProceduralCell(hero, "winter", "down", 0, { smile: true, pose: wave > 0.35 ? "cheer" : "", t: now }))
+      : getProceduralCell(hero, "winter", "down", 0, { smile: true, pose: wave > 0.35 ? "cheer" : "", t: now });
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cell, 0, 0, 32, 32, snap(x - 16 * unit), snap(y - 18 * unit + lift * unit), 32 * unit, 32 * unit);
@@ -6720,9 +6837,9 @@
     const dot = (x, y, c) => r(x, y, 1, 1, c);
 
     if (hero === "twix") {
-      // Twix: golden-brown mackerel tabby Scottish Straight with UPRIGHT pointed ears!
-      const OUT = "#261b14", DK = "#59412b", MD = "#a8845c", LT = "#c9a67c", CR = "#e8dcc8";
-      const EAR = "#d9a29a", NOSE = "#c97b63", EYE = "#7b8c3b", EYEDK = "#3e471b";
+      // Twix: golden-brown mackerel tabby Scottish Straight with UPRIGHT pointed ears (soft warm-brown outline!)
+      const OUT = "#3d2418", DK = "#614229", MD = "#b58d60", LT = "#d6b285", CR = "#f2e7d5";
+      const EAR = "#e3a89d", NOSE = "#d17e66", EYE = "#859c3b", EYEDK = "#3e4d1b";
       // Shoulders/chest
       r(4, 15, 12, 5, OUT); r(5, 16, 10, 4, MD); r(7, 16, 6, 4, CR);
       r(5, 17, 2, 1, DK); r(13, 17, 2, 1, DK);
@@ -6932,7 +7049,28 @@
     pctx.clearRect(0, 0, 20, 20);
     const pRect = (x, y, w, h, col) => { pctx.fillStyle = col; pctx.fillRect(x, y, w, h); };
 
-    if (who === "denis" || who === "dasha" || who === "twix") {
+    if (who === "denis" || who === "dasha") {
+      const nanoKey = resolveNanoCharKey(who, season, info);
+      const nanoImg = nanoKey ? getNanoCharSheet(nanoKey) : null;
+      if (nanoImg) {
+        const col = isBlinking ? 2 : 0;
+        const sy = who === "denis" ? 1 : 3;
+        pctx.drawImage(nanoImg, col * 32 + 6, sy, 20, 20, 0, 0, 20, 20);
+        // Subtle silver braces glint when Denis smiles!
+        if (who === "denis" && info.smile !== false) {
+          pRect(8, 12, 4, 1, "#dce8f8");
+          pRect(9, 12, 2, 1, "#ffffff");
+        }
+        // Subtle golden-white engagement ring glint for Dasha in proposal mode
+        if (who === "dasha" && (info.ringGlow || season === "proposal")) {
+          pRect(2, 16, 3, 3, "#f5cba9");
+          pRect(4, 17, 1, 1, "#e4b768");
+          pRect(5, 16, 1, 1, "#fff8cc");
+        }
+      } else {
+        drawHeroPortrait20(pctx, who, season, isBlinking, info.smile !== false, info.ringGlow);
+      }
+    } else if (who === "twix") {
       drawHeroPortrait20(pctx, who, season, isBlinking, info.smile !== false, info.ringGlow);
     } else {
       const roleMap = {

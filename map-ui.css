@@ -104,6 +104,11 @@ html body #app.is-diary-reading .trail-chapters-panel.is-diary-open {
 }
 #app.is-touch-hud.on-trail #minimap-wrap { top: calc(env(safe-area-inset-top, 0px) + 53px); }
 #app.is-touch-hud.on-trail .map-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 55px); }
+#app.is-touch-hud .action-btn .action-label {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
 #app.is-touch-hud .action-btn .action-label,
 #app.is-touch-hud.on-trail .map-prompt .prompt-month { font-size: 10px; }
 #app.is-touch-hud .trail-quick-poses .emote-label { font-size: inherit; }
@@ -259,8 +264,25 @@ html.force-touch #app.on-trail .map-prompt,
     background: #f5d33f; color: #24191e;
     margin: 0; padding: 4px 8px; border-radius: 0;
   }
-  #screen-map #btn-map-action { width: 112px; height: auto; min-height: 88px; padding: 8px; }
-  #screen-map #btn-map-action .action-label { max-width: 100%; font: inherit; overflow-wrap: anywhere; }
+  #screen-map #btn-map-action {
+    width: auto;
+    min-width: 120px;
+    max-width: 240px;
+    height: auto;
+    min-height: 60px;
+    padding: 8px 16px;
+  }
+  #screen-map #btn-map-action .action-label {
+    max-width: 100%;
+    font: inherit;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  #app:not(.is-touch-hud) #screen-map #btn-map-action:not(.is-ready) {
+    opacity: 0.72;
+    border-color: #7b6a58;
+  }
   #screen-map #btn-map-action:active { transform: translateY(2px); }
 }
 @keyframes desk-action-ink {

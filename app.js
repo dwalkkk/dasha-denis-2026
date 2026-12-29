@@ -3939,8 +3939,8 @@
       }
       if (lm === "dance_10studio") {
         txt.textContent = st.danceDone
-          ? "Танец в «10studio» на 100%! Денис в восторге"
-          : "Выйди на танцпол и поймай ритм в «10studio»!";
+          ? "Твоя связка в «10studio» прекрасна! Денис в восторге"
+          : "Загляни на танцпол в «10studio» — Денис смотрит с дивана!";
         return;
       }
       if (lm === "tsum_ddx") {
@@ -7103,7 +7103,7 @@
       npc.frame = 0;
     }
     const focus = {...groupFocus(x,y), talkAt:{x,y}, npc};
-    if (npc?.fixed && state.interior?.landmark === "gym") {
+    if (npc?.fixed && state.interior?.landmark === "tsum_ddx") {
       // The room owns five composite exercise poses, separate from walking NPCs.
       // Replace only the speaker for the duration of this shot.
       const room = state.interior.room;
@@ -9592,6 +9592,7 @@
     else if (sp.kind==="yard_car") {y=yardCar().y;dy=54;}
     else if (sp.kind==="swing") dy=66;
     else if (sp.kind==="quest_lamp") dy=88;
+    else if (sp.kind==="exit") dy=-14;
     else if (sp.kind==="quest_flower" || sp.kind==="side_quest_item") dy=25;
     else if (sp.kind==="minigame" || sp.kind==="yard_scenario") dy=58;
     else if (sp.kind==="world_pose_stand" && state.worldPose) {
@@ -9734,7 +9735,7 @@
         $("gamepad-hint").classList.add("hidden");
       } else {
         actionBtn.classList.remove("is-ready");
-        setActionLabel(actionLabel,"ОСМОТРИСЬ");
+        setActionLabel(actionLabel,"ОСМОТРЕТЬ");
         $("gamepad-hint").classList.remove("hidden");
       }
       return;
@@ -9904,19 +9905,40 @@
             playSfx,
             onComplete: (res) => {
               const won = Boolean(res && res.won !== false);
+              const spawnSparks = (cols, count = 14) => {
+                for (let k = 0; k < count; k++) {
+                  const a = (Math.PI * 2 * k) / count;
+                  state.mapSparks.push({
+                    x: state.player.x,
+                    y: state.player.y - 26,
+                    vx: Math.cos(a) * (34 + Math.random() * 34),
+                    vy: Math.sin(a) * 28 - 32,
+                    col: cols[k % cols.length],
+                    life: 0.9 + Math.random() * 0.35,
+                    heart: k % 3 === 0,
+                    gravity: 40,
+                  });
+                }
+              };
               if (gid === "rps_twix") {
                 state.story.rpsPlayed = true;
-                const denisWon = Boolean(res && res.denisWon);
+                const denisWon = Boolean(
+                  res && (typeof res.denisWon === "boolean"
+                    ? res.denisWon
+                    : (res.winner ? res.winner === "denis" : Boolean(res.won)))
+                );
                 if (denisWon) state.story.rpsWins = (state.story.rpsWins || 0) + 1;
                 else state.story.rpsLosses = (state.story.rpsLosses || 0) + 1;
                 state.gymDone.add("rps_twix");
                 saveStory();
+                playSfx(denisWon ? "ach" : "blip");
                 unlockAchievement("twix_rps", "Судьба лотка Твикс");
+                spawnSparks(denisWon ? ["#ffe07d", "#ff6b9d"] : ["#e8b068", "#ff9bb5"], 14);
                 setSpeech(
                   denisWon
                     ? "Ого, невероятная победа Дениса! Но ты же любименький — может, всё-таки поможешь? )"
                     : "Ну КАК ты опять угадала?! Каждый раз проигрываю... Ладно, Твикс, папа идёт убирать!",
-                  4.8,
+                  5.0,
                   denisWon ? "dasha" : "denis",
                   "love"
                 );
@@ -9925,24 +9947,40 @@
                   state.story.zvezdaScored = true;
                   state.gymDone.add("zvezda_shot");
                   saveStory();
+                  playSfx("ach");
                   unlockAchievement("zvezda_goal", "Девятка на «Звезде»");
+                  spawnSparks(["#ff4d4d", "#ffffff", "#ffe07d"], 18);
                   setSpeech("ГОООЛ! Прямо в девятку! Полузащитник #23 снова лучший, горжусь тобой, любименький!", 4.8, "dasha", "love");
                 } else {
+                  playSfx("blip");
                   setSpeech("Разминочный удар! Сейчас прицелюсь точнее — ради тебя положу ровно в девятку!", 3.8, "denis", "happy");
                 }
               } else if (gid === "cs2_arena") {
-                state.story.arenaPlayed = true;
-                state.gymDone.add("cs2_arena");
-                saveStory();
-                unlockAchievement("arena_5h", "PREMIUM на 5 часов");
-                setSpeech("Клатч взят! 13:7 в нашу пользу — лучшая напарница и в жизни, и в CS2!", 4.6, "denis", "love");
+                if (won) {
+                  state.story.arenaPlayed = true;
+                  state.gymDone.add("cs2_arena");
+                  saveStory();
+                  playSfx("ach");
+                  unlockAchievement("arena_5h", "PREMIUM на 5 часов");
+                  spawnSparks(["#ffaa33", "#64d8ff", "#ffe07d"], 16);
+                  setSpeech("Клатч взят! 13:7 в нашу пользу — лучшая напарница и в жизни, и в CS2!", 4.8, "denis", "love");
+                } else {
+                  state.story.arenaPlayed = true;
+                  state.gymDone.add("cs2_arena");
+                  saveStory();
+                  playSfx("blip");
+                  setSpeech("Ну и жаркая катка в «АРЕНЕ 24/7»! Зато ещё 4 часа PREMIUM впереди, возьмём реванш!", 4.5, "dasha", "happy");
+                }
               } else if (gid === "dance_10studio") {
                 state.story.danceDone = true;
                 state.gymDone.add("dance_10studio");
                 saveStory();
+                playSfx("ach");
                 unlockAchievement("studio_rhythm", "Звезда 10studio");
-                setSpeech("Поймали ритм на 100%! Как тебе, любименький?", 4.4, "dasha", "love");
+                spawnSparks(["#ff6b9d", "#ffe07d", "#72efdd"], 16);
+                setSpeech("Какая красивая связка! Любимая, ты просто звезда «10studio»!", 4.6, "denis", "love");
               }
+              setInteractCooldown(450);
               advanceChronologyHint(true);
               renderTrailChaptersUI(true);
               updateTrailNextButton();
@@ -10001,6 +10039,18 @@
           state.worldPose = { kind: "indoor_sit", x: state.nearSpot.x, y: state.nearSpot.y, standX: state.player.x, standY: state.player.y, t: 0 };
           document.body.classList.add("world-pose-open");
           setSpeech("Плед есть, фильм включён, доставка из «Вкусно — и точка» уже на столе. Идеальный пермский вечер!", 4.8, "denis", "love");
+          advanceChronologyHint(true);
+          renderTrailChaptersUI(true);
+          updateQuestPill();
+        } else if (pid === "dance_rehearsal" || pid === "dance_10studio") {
+          state.story.danceDone = true;
+          state.gymDone.add("dance_10studio");
+          saveStory();
+          playSfx("ach");
+          unlockAchievement("studio_rhythm", "Звезда 10studio");
+          state.worldPose = { kind: "gym_studio_stretch", standX: state.player.x, standY: state.player.y, t: 0 };
+          document.body.classList.add("world-pose-open");
+          setSpeech("Танцую свою связку в «10studio», а любименький отдыхает после футбола и любуется!", 4.8, "dasha", "love");
           advanceChronologyHint(true);
           renderTrailChaptersUI(true);
           updateQuestPill();
@@ -12434,7 +12484,7 @@
     pctx.fillRect(0, 0, viewW + 4, viewH + 4);
     pctx.translate(-camX, -camY);
 
-    room.drawBackground(pctx, t, state.player, drawCoupleReflection);
+    try { room.drawBackground(pctx, t, state.player, drawCoupleReflection); } catch (err) { console.warn("Interior drawBackground error:", room.id, err); }
     drawRoomPostcardAccent(pctx, room);
 
     // Следы ботинок на снегу во дворе Даши
@@ -12448,9 +12498,11 @@
     if (!state.schoolQuest && !state.gymLive && !state.cinematic && !state.porchScene && !state.worldPose) {
       (room.interactables || []).forEach((it) => {
         const isNear = state.nearSpot && state.nearSpot.id === it.id;
-        const pulse = Math.round(Math.sin(t * 4.5) * 2) * 2;
-        if (it.kind === "calendar" || it.kind === "podiezd_enter" || it.kind === "dasha_apt" || it.kind === "podiezd_window") {
-          drawPixelPad(pctx, it.x, it.y, 18 + pulse, 14 + Math.round(pulse * 0.5), isNear ? "rgba(255, 224, 125, 0.36)" : "rgba(255, 77, 109, 0.24)", isNear ? "#ffe07d" : "#ff4d6d");
+        const pulse = Math.round(Math.sin(t * 3.8) * 1.5) * 2;
+        if (it.kind === "exit") {
+          drawPixelPad(pctx, it.x, it.y, 14 + (isNear ? 2 : 0), 8 + (isNear ? 2 : 0), isNear ? "rgba(255, 224, 125, 0.34)" : "rgba(210, 220, 240, 0.16)", isNear ? "#ffe07d" : "rgba(220, 230, 250, 0.65)");
+        } else if (it.kind === "calendar" || it.kind === "podiezd_enter" || it.kind === "dasha_apt" || it.kind === "podiezd_window") {
+          drawPixelPad(pctx, it.x, it.y, 14 + pulse, 9 + Math.round(pulse * 0.4), isNear ? "rgba(255, 224, 125, 0.34)" : "rgba(255, 77, 109, 0.20)", isNear ? "#ffe07d" : "#ff4d6d");
           window.PixelSprites.drawPixelHeart(pctx, it.x - 6, it.y - 6, 2, isNear ? "#ffe07d" : "#ff4d6d", "#fff0f3");
         } else if (it.kind === "minigame" || it.kind === "perm_game" || it.kind === "ritual_pickup") {
           const completed = it.kind === "ritual_pickup"
@@ -12460,19 +12512,19 @@
             pctx,
             it.x,
             it.y,
-            16 + pulse,
-            14 + Math.round(pulse * 0.5),
-            completed ? "rgba(123, 224, 136, 0.32)" : (isNear ? "rgba(255, 224, 125, 0.42)" : "rgba(255, 122, 56, 0.28)"),
-            completed ? "#7be088" : (isNear ? "#ffe07d" : "#ff8547")
+            14 + pulse,
+            9 + Math.round(pulse * 0.4),
+            completed ? "rgba(123, 224, 136, 0.26)" : (isNear ? "rgba(255, 224, 125, 0.38)" : "rgba(255, 138, 66, 0.22)"),
+            completed ? "#63cf72" : (isNear ? "#ffe07d" : "#ff944d")
           );
         } else if (it.kind === "room_pose" || it.kind === "gym_lounge" || it.kind === "gym_studio") {
           drawPixelPad(
             pctx,
             it.x,
             it.y,
-            15 + pulse,
-            12 + Math.round(pulse * 0.5),
-            isNear ? "rgba(255, 224, 125, 0.42)" : "rgba(114, 239, 221, 0.24)",
+            13 + pulse,
+            8 + Math.round(pulse * 0.4),
+            isNear ? "rgba(255, 224, 125, 0.38)" : "rgba(114, 239, 221, 0.20)",
             isNear ? "#ffe07d" : "#72efdd"
           );
         } else if (it.kind === "shop_item") {
@@ -12550,11 +12602,16 @@
       depthList.push({ y, draw: c => window.PixelSprites.drawGopnik(c, x,y,2.1,{t,variant:"adidas",state:"squat",facingLeft:true}) });
     }
     if (typeof room.getDepthObjects === "function") {
-      const objs = room.getDepthObjects(t, state.player, {
-        gymLive: state.gymLive,
-        worldPose: state.worldPose,
-        hideNpcs: hideRoomNpcs,
-      });
+      let objs = [];
+      try {
+        objs = room.getDepthObjects(t, state.player, {
+          gymLive: state.gymLive,
+          worldPose: state.worldPose,
+          hideNpcs: hideRoomNpcs,
+        }) || [];
+      } catch (err) {
+        console.warn("Interior getDepthObjects error:", room.id, err);
+      }
       const teacher=state.dialogueSeq?.focus?.npc;
       if (teacher?.id==="school-board-teacher") {
         // The last actor at the desk depth is the teacher, not the desk itself.
@@ -12699,9 +12756,28 @@
     if (!state.schoolQuest && !state.yardQuest && !state.cinematic && !state.porchScene && !state.gymLive && !state.worldPose) {
       (room.interactables || []).forEach((it) => {
         if (state.nearSpot?.id === it.id) return; // replaced by the one focused callout
-        const bobY = Math.round(Math.sin(t * 4.2 + it.x * 0.02) * 2.5);
-        if ((it.kind === "calendar" || it.kind === "dasha_apt" || it.kind === "podiezd_window") && it.shortLabel) {
-          CrispText.tag(it.x, it.y - 25 + bobY, it.shortLabel, "#ff4d6d", "#fff8ea");
+        const bobY = Math.round(Math.sin(t * 3.6 + it.x * 0.02) * 2);
+        const tagLabel = it.shortLabel || it.badge || "";
+        if (it.kind === "exit") {
+          // Baked room label & doormat already show exit; avoid duplicate floating pill over spawn rug.
+        } else if ((it.kind === "calendar" || it.kind === "dasha_apt" || it.kind === "podiezd_window") && tagLabel) {
+          CrispText.tag(it.x, it.y - 26 + bobY, tagLabel, "#ff4d6d", "#fff8ea", "rgba(32, 16, 24, 0.88)");
+        } else if (it.kind === "perm_game" || it.kind === "ritual_pickup") {
+          const completed = it.kind === "ritual_pickup"
+            ? Boolean((it.itemId === "magnit_snacks" && state.story.magnitSnacks) || (it.itemId === "chudo_buns" && state.story.chudoBuns) || (it.itemId === "vkusno_delivery" && state.story.vkusnoOrdered))
+            : state.gymDone.has(it.gameId);
+          if (tagLabel) {
+            CrispText.tag(
+              it.x,
+              Math.max(24, it.y - 26 + bobY),
+              completed ? `${tagLabel} +` : tagLabel,
+              completed ? "#3fb555" : "#ff8547",
+              completed ? "#e4ffe8" : "#fff8ea",
+              "rgba(24, 18, 22, 0.90)"
+            );
+          }
+        } else if ((it.kind === "room_pose" || it.kind === "gym_lounge" || it.kind === "gym_studio") && tagLabel && !state.worldPose) {
+          CrispText.tag(it.x, Math.max(24, it.y - 26 + bobY), tagLabel, "#56d6c4", "#f0fffe", "rgba(18, 26, 28, 0.88)");
         } else if (it.kind === "swing" && it.shortLabel && !state.swing) {
           CrispText.tag(it.x, it.y - 25 + bobY, it.shortLabel, "#3b8ce0", "#ffffff");
         } else if (it.kind === "minigame" || it.kind === "school_scenario" || it.kind === "yard_scenario") {
@@ -13156,7 +13232,7 @@
       { tag: "РИТУАЛ 1", name: "Магнит", sub: "Напитки и снеки перед клубом", onClick: () => goSpot("magnit", 2440, 960) },
       { tag: "РИТУАЛ 2", name: "Пекарня «Чудо»", sub: "Булочки с варёной сгущёнкой", onClick: () => goSpot("bakery_chudo", 2780, 960) },
       { tag: "РИТУАЛ 3", name: "АРЕНА 24/7", sub: "PREMIUM на 5 часов · CS2", onClick: () => goSpot("arena_pc", 3260, 1010) },
-      { tag: "ТАНЦЫ", name: "10studio", sub: "Ритм-танец Даши", onClick: () => goSpot("dance_10studio", 680, 1810) },
+      { tag: "ТАНЦЫ", name: "10studio", sub: "Репетиция Даши · Денис смотрит с дивана", onClick: () => goSpot("dance_10studio", 680, 1810) },
       { tag: "СПОРТ", name: "ЦУМ · DDX Fitness", sub: "5 тренажёров и бургер внизу", onClick: () => goSpot("tsum_ddx", 3180, 1825) },
       { tag: "КАМА", name: "Счастье не за горами", sub: "Набережная Камы", onClick: () => {
         if (state.interior) exitInterior();
@@ -15179,7 +15255,7 @@
       if (tries === 1 && !document.querySelector("script[data-epilogue-retry]")) {
         const existingTag = document.querySelector('script[src^="epilogue.js"]');
         const s = document.createElement("script");
-        s.src = (existingTag && existingTag.getAttribute("src")) || ("epilogue.js?v=" + encodeURIComponent(window.__MD_APP_VERSION || "131"));
+        s.src = (existingTag && existingTag.getAttribute("src")) || ("epilogue.js?v=" + encodeURIComponent(window.__DD_APP_VERSION || window.__MD_APP_VERSION || "12"));
         s.async = true;
         s.dataset.epilogueRetry = "1";
         document.head.appendChild(s);

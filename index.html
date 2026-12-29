@@ -14,14 +14,14 @@
   <title>Даша и Денис - Игра о нашем 2026</title>
   <link rel="preload" href="fonts/minecraft.ttf" as="font" type="font/ttf" crossorigin>
 
-  <link rel="manifest" href="manifest.json?v=10" />
+  <link rel="manifest" href="manifest.json?v=12" />
   <link rel="apple-touch-icon" href="media/sprites/ui/apple-touch-icon.png" />
   <link rel="icon" href="media/sprites/ui/heart.png" type="image/png" />
-  <link rel="stylesheet" href="styles.css?v=10" />
-  <link rel="stylesheet" href="map-ui.css?v=10" />
-  <link rel="stylesheet" href="story-polish.css?v=10" />
-  <link rel="stylesheet" href="finale-controls.css?v=10" />
-  <link rel="stylesheet" href="vk-intro.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="map-ui.css?v=12" />
+  <link rel="stylesheet" href="story-polish.css?v=12" />
+  <link rel="stylesheet" href="finale-controls.css?v=12" />
+  <link rel="stylesheet" href="vk-intro.css?v=12" />
   <style>
     #rpg-portrait.rpg-portrait {box-sizing:content-box;flex:0 0 48px;width:48px;height:48px;image-rendering:pixelated}
     @media (max-width:1000px),(max-height:600px) {
@@ -35,14 +35,14 @@
       <h2 id="version-gate-title" style="margin:0 0 12px;font-size:16px;font-weight:400;color:#ffe07d;line-height:1.4;">Нет такой версии</h2>
       <p id="version-gate-sub" style="margin:0 0 18px;font-size:12px;font-weight:400;color:#f3e6d3;line-height:1.6;"></p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-        <button id="btn-version-current" class="pixel-btn pixel-btn-gold pixel-btn-sm" type="button">Открыть v10</button>
+        <button id="btn-version-current" class="pixel-btn pixel-btn-gold pixel-btn-sm" type="button">Открыть v12</button>
         <button id="btn-version-reload" class="pixel-btn pixel-btn-light pixel-btn-sm" type="button">Обновить</button>
       </div>
     </div>
   </div>
   <script>
     (function () {
-      var CURRENT_VER = "10";
+      var CURRENT_VER = "12";
       window.__DD_APP_VERSION = CURRENT_VER;
       window.__MD_APP_VERSION = CURRENT_VER;
       try {
@@ -156,8 +156,8 @@
               <img class="px-ui-icon" src="media/sprites/ui/arrow_right.png" alt="" draggable="false" /> <span id="btn-start-label">Загрузка...</span>
             </button>
             <div class="title-sub-actions">
-              <button id="btn-title-wardrobe" class="pixel-btn pixel-btn-light pixel-btn-sm title-wardrobe-btn" type="button" title="Выбрать одежду для Даши и Дениса"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=10" alt="" draggable="false" /> Гардероб</button>
-              <button id="btn-title-settings" class="pixel-btn pixel-btn-light pixel-btn-sm title-settings-btn" type="button" title="Настройки игры"><img class="px-ui-icon" src="media/sprites/ui/settings.png?v=10" alt="" draggable="false" /> Настройки</button>
+              <button id="btn-title-wardrobe" class="pixel-btn pixel-btn-light pixel-btn-sm title-wardrobe-btn" type="button" title="Выбрать одежду для Даши и Дениса"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=12" alt="" draggable="false" /> Гардероб</button>
+              <button id="btn-title-settings" class="pixel-btn pixel-btn-light pixel-btn-sm title-settings-btn" type="button" title="Настройки игры"><img class="px-ui-icon" src="media/sprites/ui/settings.png?v=12" alt="" draggable="false" /> Настройки</button>
               <button id="btn-title-music" class="pixel-btn pixel-btn-light pixel-btn-sm title-music-btn is-music-on" type="button" title="Звуки природы"><img class="px-ui-icon" src="media/sprites/ui/sound_on.png" alt="" draggable="false" /> Звук</button>
               <button id="btn-reset-progress" class="pixel-btn pixel-btn-dark pixel-btn-sm title-reset-btn hidden" type="button" title="Сбросить прогресс и начать с дневника">Начать заново</button>
             </div>
@@ -213,8 +213,8 @@
       </aside>
 
       <div id="trail-top-right" class="trail-top-right">
-        <button id="btn-trail-wardrobe" class="trail-sq-btn" type="button" title="Гардероб" aria-label="Гардероб"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=10" alt="" draggable="false" /></button>
-        <button id="btn-trail-settings" class="trail-sq-btn" type="button" title="Настройки" aria-label="Настройки"><img class="px-ui-icon" src="media/sprites/ui/settings.png?v=10" alt="" draggable="false" /></button>
+        <button id="btn-trail-wardrobe" class="trail-sq-btn" type="button" title="Гардероб" aria-label="Гардероб"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=12" alt="" draggable="false" /></button>
+        <button id="btn-trail-settings" class="trail-sq-btn" type="button" title="Настройки" aria-label="Настройки"><img class="px-ui-icon" src="media/sprites/ui/settings.png?v=12" alt="" draggable="false" /></button>
         <button id="btn-trail-music" class="trail-sq-btn is-music-on" type="button" title="Звук" aria-label="Звук"><img class="px-ui-icon" src="media/sprites/ui/sound_on.png" alt="" draggable="false" /></button>
         <button id="btn-trail-finale" class="trail-sq-btn" type="button" title="Финал" aria-label="Финал"><img class="px-ui-icon" src="media/sprites/ui/heart.png" alt="" draggable="false" /></button>
         <button id="btn-trail-home" class="trail-sq-btn" type="button" title="На стартовый экран" aria-label="На старт"><img class="px-ui-icon" src="media/sprites/ui/arrow_left.png" alt="" draggable="false" /></button>
@@ -254,8 +254,8 @@
           </div>
         </div>
         <div class="hud-right">
-          <button id="btn-map-wardrobe" class="pixel-btn pixel-btn-xs pixel-btn-dark" type="button" title="Гардероб" aria-label="Гардероб"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=10" alt="" draggable="false" /></button>
-          <button id="btn-map-settings" class="pixel-btn pixel-btn-xs pixel-btn-dark" type="button" title="Настройки" aria-label="Настройки"><img class="px-ui-icon" src="media/sprites/ui/settings.png?v=10" alt="" draggable="false" /></button>
+          <button id="btn-map-wardrobe" class="pixel-btn pixel-btn-xs pixel-btn-dark" type="button" title="Гардероб" aria-label="Гардероб"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=12" alt="" draggable="false" /></button>
+          <button id="btn-map-settings" class="pixel-btn pixel-btn-xs pixel-btn-dark" type="button" title="Настройки" aria-label="Настройки"><img class="px-ui-icon" src="media/sprites/ui/settings.png?v=12" alt="" draggable="false" /></button>
           <button id="btn-music-toggle" class="pixel-btn pixel-btn-xs pixel-btn-dark is-music-on" type="button" title="Звуки природы"><img class="px-ui-icon" src="media/sprites/ui/sound_on.png" alt="" draggable="false" /> Звук</button>
           <button id="btn-map-places" class="pixel-btn pixel-btn-xs pixel-btn-dark" type="button">Места</button>
           <button id="btn-map-finale" class="pixel-btn pixel-btn-xs pixel-btn-gold" type="button"><img class="px-ui-icon" src="media/sprites/ui/heart.png" alt="" draggable="false" /> Финал</button>
@@ -294,8 +294,8 @@
       <!-- Сенсорные и экранные элементы управления (пиксельный джойстик + кнопка действия) -->
       <div class="gamepad-controls" aria-label="Управление персонажем">
         <div id="touch-dpad" class="mc-joystick" role="application" aria-label="Джойстик движения">
-          <img class="mc-joy-base" src="media/sprites/ui/mc_joy_base.png?v=10" alt="" draggable="false" aria-hidden="true" />
-          <img id="mc-joy-knob" class="mc-joy-knob" src="media/sprites/ui/mc_joy_knob.png?v=10" alt="" draggable="false" aria-hidden="true" />
+          <img class="mc-joy-base" src="media/sprites/ui/mc_joy_base.png?v=12" alt="" draggable="false" aria-hidden="true" />
+          <img id="mc-joy-knob" class="mc-joy-knob" src="media/sprites/ui/mc_joy_knob.png?v=12" alt="" draggable="false" aria-hidden="true" />
         </div>
 
         <div class="gamepad-hint" id="gamepad-hint">
@@ -535,7 +535,7 @@
       <div class="wardrobe-card">
         <header class="wardrobe-header">
           <div class="wardrobe-title-wrap">
-            <img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=10" alt="" draggable="false" />
+            <img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=12" alt="" draggable="false" />
             <h2 class="wardrobe-title">Гардероб</h2>
           </div>
           <div class="wardrobe-hero-switch" role="tablist" aria-label="Выбор героя">
@@ -587,7 +587,7 @@
       <div class="gset-card">
         <header class="wardrobe-header">
           <div class="wardrobe-title-wrap">
-            <img class="px-ui-icon" src="media/sprites/ui/settings.png?v=10" alt="" draggable="false" />
+            <img class="px-ui-icon" src="media/sprites/ui/settings.png?v=12" alt="" draggable="false" />
             <h2 class="wardrobe-title">Настройки</h2>
           </div>
           <button id="btn-gset-close" class="ssp-close-btn" type="button" aria-label="Закрыть настройки">
@@ -638,7 +638,7 @@
             <p class="gset-shortcut-note">Громкость и внешний вид можно менять и с карты.</p>
             <div class="gset-link-list">
               <button id="btn-gset-open-sound" class="pixel-btn pixel-btn-xs pixel-btn-light" type="button"><img class="px-ui-icon" src="media/sprites/ui/sound_on.png" alt="" draggable="false" /> Настройки звука</button>
-              <button id="btn-gset-open-wardrobe" class="pixel-btn pixel-btn-xs pixel-btn-light" type="button"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=10" alt="" draggable="false" /> Гардероб</button>
+              <button id="btn-gset-open-wardrobe" class="pixel-btn pixel-btn-xs pixel-btn-light" type="button"><img class="px-ui-icon" src="media/sprites/ui/wardrobe.png?v=12" alt="" draggable="false" /> Гардероб</button>
             </div>
             <div class="gset-actions">
               <button id="btn-gset-reset-prog" class="pixel-btn pixel-btn-xs pixel-btn-dark" type="button">Сброс игры</button>
@@ -760,20 +760,27 @@
       }, 10000);
     })();
   </script>
-  <script src="pixelkit.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="world-wind.js?v=10"></script>
-  <script src="sprites.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="interiors.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="minigames.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="trail.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="data.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="media/sfx/sfx-data.js?v=10"></script>
-  <script src="media/sfx/sfx-cozy.js?v=10"></script>
-  <script>if(location.protocol==="file:")document.write('<script src="media/sfx/sfx-offline.js?v=10"><\/script>')</script>
-  <script src="audio-tuning.js?v=10"></script>
-  <script src="vk-intro.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
-  <script src="epilogue.js?v=10"></script>
-  <script src="story-polish.js?v=10"></script>
-  <script src="app.js?v=10" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <div hidden aria-hidden="true" style="display:none;">
+    <img id="dd-denis-winter" src="media/sprites/characters/denis_winter_32.png?v=12" alt="" decoding="async" />
+    <img id="dd-dasha-winter" src="media/sprites/characters/dasha_winter_32.png?v=12" alt="" decoding="async" />
+    <img id="dd-denis-summer" src="media/sprites/characters/denis_summer_32.png?v=12" alt="" decoding="async" />
+    <img id="dd-dasha-summer" src="media/sprites/characters/dasha_summer_32.png?v=12" alt="" decoding="async" />
+    <img id="dd-denis-amkar" src="media/sprites/characters/denis_amkar_32.png?v=12" alt="" decoding="async" />
+  </div>
+  <script src="pixelkit.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="world-wind.js?v=12"></script>
+  <script src="sprites.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="interiors.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="minigames.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="trail.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="data.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="media/sfx/sfx-data.js?v=12"></script>
+  <script src="media/sfx/sfx-cozy.js?v=12"></script>
+  <script>if(location.protocol==="file:")document.write('<script src="media/sfx/sfx-offline.js?v=12"><\/script>')</script>
+  <script src="audio-tuning.js?v=12"></script>
+  <script src="vk-intro.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
+  <script src="epilogue.js?v=12"></script>
+  <script src="story-polish.js?v=12"></script>
+  <script src="app.js?v=12" onerror="window.__mdScriptFail&&window.__mdScriptFail()"></script>
 </body>
 </html>

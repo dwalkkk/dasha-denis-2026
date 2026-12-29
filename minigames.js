@@ -675,54 +675,91 @@
   const RPS_COUNTER = { rock: "paper", paper: "scissors", scissors: "rock" };
   const RPS_LOSER = { rock: "scissors", paper: "rock", scissors: "paper" };
 
-  function drawPixelHand(ctx, choice, cx, cy, flip, scale, shakeY) {
+  function rpsReason(winChoice, loseChoice) {
+    if (winChoice === "rock" && loseChoice === "scissors") return "Камень тупит ножницы!";
+    if (winChoice === "scissors" && loseChoice === "paper") return "Ножницы режут бумагу!";
+    if (winChoice === "paper" && loseChoice === "rock") return "Бумага накрывает камень!";
+    return "";
+  }
+
+  // Unmistakable high-contrast 16-bit pixel icons (Rock boulder, Steel Scissors, Folded Paper)
+  function drawRpsIcon(ctx, choice, cx, cy, scale, shakeY) {
     const s = scale || 2;
     const ox = Math.round(cx);
     const oy = Math.round(cy + (shakeY || 0));
-    const dir = flip ? -1 : 1;
-    const skin = "#f5cbb0";
-    const sh = "#d69c7e";
-    const out = "#21151d";
-    const sleeve = flip ? "#4d3328" : "#8b95a3";
-    const sleeveHi = flip ? "#6f4b3c" : "#b8c1cd";
+    const out = "#140e1c";
 
-    // Wrist sleeve
-    const sx = flip ? ox + 10 * s : ox - 20 * s;
-    px(ctx, sx, oy - 5 * s, 10 * s, 10 * s, out);
-    px(ctx, sx + s, oy - 4 * s, 8 * s, 8 * s, sleeve);
-    px(ctx, sx + s, oy - 4 * s, 8 * s, 2 * s, sleeveHi);
+    if (choice === "unknown") {
+      // Shaking mystery question mark cube before reveal
+      px(ctx, ox - 10 * s, oy - 10 * s, 20 * s, 20 * s, out);
+      px(ctx, ox - 9 * s, oy - 9 * s, 18 * s, 18 * s, "#342a4a");
+      px(ctx, ox - 9 * s, oy - 9 * s, 18 * s, 3 * s, "#524473");
+      drawCrispText(ctx, "?", ox, oy - 8 * s, 16, { col: "#ffe066", out: "#140e1c" });
+      return;
+    }
 
     if (choice === "rock") {
-      px(ctx, ox - 8 * s, oy - 7 * s, 16 * s, 14 * s, out);
-      px(ctx, ox - 7 * s, oy - 6 * s, 14 * s, 12 * s, skin);
-      px(ctx, ox - 7 * s, oy + 2 * s, 14 * s, 4 * s, sh);
-      // Knuckle creases
-      for (let i = -4; i <= 4; i += 4) {
-        px(ctx, ox + i * s, oy - 4 * s, s, 6 * s, sh);
-      }
-      px(ctx, ox - 4 * s, oy - 5 * s, 8 * s, 2 * s, "#ffeadb");
-    } else if (choice === "paper") {
-      px(ctx, ox - 10 * s, oy - 9 * s, 20 * s, 18 * s, out);
-      px(ctx, ox - 9 * s, oy - 8 * s, 18 * s, 16 * s, skin);
-      px(ctx, ox - 9 * s, oy + 4 * s, 18 * s, 4 * s, sh);
-      // Extended fingers
-      for (let f = -6; f <= 4; f += 4) {
-        const fx = ox + (f + dir * 2) * s;
-        px(ctx, fx, oy - 8 * s, s, 10 * s, out);
-      }
-      px(ctx, ox - 6 * s, oy - 7 * s, 10 * s, 2 * s, "#ffeadb");
-    } else {
-      // Scissors (two crisp extended V fingers)
-      px(ctx, ox - 8 * s, oy - 6 * s, 14 * s, 12 * s, out);
-      px(ctx, ox - 7 * s, oy - 5 * s, 12 * s, 10 * s, skin);
-      px(ctx, ox - 7 * s, oy + 2 * s, 12 * s, 3 * s, sh);
-      // Upper blade finger
-      px(ctx, ox + (dir > 0 ? 4 : -14) * s, oy - 8 * s, 10 * s, 5 * s, out);
-      px(ctx, ox + (dir > 0 ? 5 : -13) * s, oy - 7 * s, 8 * s, 3 * s, skin);
-      // Lower blade finger
-      px(ctx, ox + (dir > 0 ? 4 : -14) * s, oy - 1 * s, 10 * s, 5 * s, out);
-      px(ctx, ox + (dir > 0 ? 5 : -13) * s, oy, 8 * s, 3 * s, skin);
+      // Sculpted faceted slate-grey boulder / stone
+      px(ctx, ox - 8 * s, oy - 10 * s, 16 * s, 20 * s, out);
+      px(ctx, ox - 11 * s, oy - 6 * s, 22 * s, 13 * s, out);
+      px(ctx, ox - 10 * s, oy - 8 * s, 20 * s, 16 * s, out);
+      // Dark underside
+      px(ctx, ox - 9 * s, oy - 5 * s, 18 * s, 12 * s, "#4f5666");
+      px(ctx, ox - 7 * s, oy - 8 * s, 14 * s, 16 * s, "#5d6678");
+      // Mid facet
+      px(ctx, ox - 9 * s, oy - 6 * s, 15 * s, 9 * s, "#828c9e");
+      px(ctx, ox - 7 * s, oy - 8 * s, 12 * s, 10 * s, "#9aa4b8");
+      // Bright bevel highlight top-left
+      px(ctx, ox - 6 * s, oy - 7 * s, 9 * s, 4 * s, "#cfd6e6");
+      px(ctx, ox - 8 * s, oy - 4 * s, 4 * s, 3 * s, "#e4ebf5");
+      // Facet crack
+      px(ctx, ox + 1 * s, oy - 1 * s, 3 * s, s, "#3b414f");
+      px(ctx, ox + 3 * s, oy, 2 * s, 3 * s, "#3b414f");
+      return;
     }
+
+    if (choice === "paper") {
+      // Crisp ivory sheet of paper with folded dog-ear corner & neat ruled lines
+      px(ctx, ox - 9 * s, oy - 11 * s, 18 * s, 22 * s, out);
+      px(ctx, ox - 8 * s, oy - 10 * s, 16 * s, 20 * s, "#f7f3e8");
+      px(ctx, ox - 8 * s, oy + 7 * s, 16 * s, 3 * s, "#d9d1c0");
+      // Dog-ear fold top-right
+      px(ctx, ox + 3 * s, oy - 11 * s, 6 * s, 6 * s, "#2d2438");
+      px(ctx, ox + 3 * s, oy - 10 * s, 5 * s, 5 * s, "#d4cbb8");
+      px(ctx, ox + 4 * s, oy - 9 * s, 3 * s, 3 * s, "#fffdf5");
+      // Neat horizontal ruled writing lines
+      for (let ly = -5; ly <= 5; ly += 4) {
+        px(ctx, ox - 6 * s, oy + ly * s, 10 * s, s, "#7c8ca6");
+      }
+      px(ctx, ox - 6 * s, oy - 8 * s, 6 * s, s, "#e05a7a");
+      return;
+    }
+
+    // Scissors: crossed silver blades + bright crimson/pink handle loops + brass screw!
+    // Left crimson handle loop
+    px(ctx, ox - 10 * s, oy + 2 * s, 8 * s, 8 * s, out);
+    px(ctx, ox - 9 * s, oy + 3 * s, 6 * s, 6 * s, "#e03a5a");
+    px(ctx, ox - 7 * s, oy + 5 * s, 2 * s, 2 * s, "#221a30");
+    // Right crimson handle loop
+    px(ctx, ox + 2 * s, oy + 2 * s, 8 * s, 8 * s, out);
+    px(ctx, ox + 3 * s, oy + 3 * s, 6 * s, 6 * s, "#e03a5a");
+    px(ctx, ox + 5 * s, oy + 5 * s, 2 * s, 2 * s, "#221a30");
+    // Crossed silver blades pointing unmistakably upward-outward in a bold V!
+    for (let i = 0; i < 12; i++) {
+      // Blade left-bottom -> top-right
+      const x1 = ox - 4 * s + i * s;
+      const y1 = oy + 2 * s - i * s;
+      px(ctx, x1 - s, y1 - s, 4 * s, 3 * s, out);
+      px(ctx, x1, y1, 2 * s, 2 * s, i > 7 ? "#ffffff" : "#cfd8e6");
+      // Blade right-bottom -> top-left
+      const x2 = ox + 3 * s - i * s;
+      const y2 = oy + 2 * s - i * s;
+      px(ctx, x2 - s, y2 - s, 4 * s, 3 * s, out);
+      px(ctx, x2, y2, 2 * s, 2 * s, i > 7 ? "#ffffff" : "#aebad1");
+    }
+    // Center brass pivot screw
+    px(ctx, ox - 2 * s, oy - 2 * s, 4 * s, 4 * s, out);
+    px(ctx, ox - s, oy - s, 2 * s, 2 * s, "#ffd84d");
   }
 
   function setupRpsTwix() {
@@ -732,38 +769,71 @@
       dashaWins: 0,
       goal: 2,
       round: 1,
-      dPick: "rock",
-      gPick: "paper",
+      dPick: null,
+      gPick: null,
+      roundWinner: null, // "denis" | "dasha" | "draw" | null
       timer: 0,
       banner: "КНБ: КТО УБИРАЕТ ЛОТОК?",
-      sub: "До 2 побед · Твикс следит",
+      bannerCol: "#fff6dc",
+      bannerBorder: "#ff7aa2",
+      sub: "До 2 побед · Выбери знак ниже!",
       denisWonMatch: false,
-      scoopX: 180,
+      scoopX: 116,
     };
     PG.state = st;
+
+    const resetMatch = () => {
+      st.phase = "choose";
+      st.denisWins = 0;
+      st.dashaWins = 0;
+      st.round = 1;
+      st.dPick = null;
+      st.gPick = null;
+      st.roundWinner = null;
+      st.banner = "КНБ: КТО УБИРАЕТ ЛОТОК?";
+      st.bannerCol = "#fff6dc";
+      st.bannerBorder = "#ff7aa2";
+      st.sub = "До 2 побед · Выбери знак ниже!";
+      st.scoopX = 116;
+      rebuildButtons();
+    };
 
     const rebuildButtons = () => {
       clearControls();
       if (st.phase === "choose") {
-        [["rock", "КАМЕНЬ"], ["scissors", "НОЖНИЦЫ"], ["paper", "БУМАГА"]].forEach(([id, lbl]) => {
-          const b = makeBtn(lbl, "border-color:#ff7aa2;min-width:110px;");
+        [
+          ["rock", "[1] КАМЕНЬ", "#9aa4b8", "#242938"],
+          ["scissors", "[2] НОЖНИЦЫ", "#ff5c7c", "#331b26"],
+          ["paper", "[3] БУМАГА", "#ffe066", "#2e2818"],
+        ].forEach(([id, lbl, border, bg]) => {
+          const b = makeBtn(
+            lbl,
+            `border-color:${border};background:${bg};min-width:140px;min-height:50px;padding:0 16px;font-size:16px;`
+          );
           b.addEventListener("click", () => pickMove(id));
           PG.controls.appendChild(b);
         });
       } else if (st.phase === "done") {
-        const b = makeBtn(
-          st.denisWonMatch ? "НУ ЛАДНО, ПОМОГУ ТВИКС" : "ИДУ УБИРАТЬ ЛОТОК",
-          "border-color:#7be088;background:#1e3826;min-width:220px;"
+        const cont = makeBtn(
+          "ПРОДОЛЖИТЬ",
+          "border-color:#7be088;background:#1e3d28;min-width:170px;min-height:50px;padding:0 18px;"
         );
-        b.addEventListener("click", () => {
+        cont.addEventListener("click", () => {
           finishPermGame({
             won: true,
             denisWon: st.denisWonMatch,
+            winner: st.denisWonMatch ? "denis" : "dasha",
             dashaWins: st.dashaWins,
             denisWins: st.denisWins,
           });
         });
-        PG.controls.appendChild(b);
+        const retry = makeBtn(
+          "СЫГРАТЬ ЕЩЁ",
+          "border-color:#ffd070;background:#2e2418;min-width:150px;min-height:50px;padding:0 14px;"
+        );
+        retry.addEventListener("click", () => resetMatch());
+        PG.controls.appendChild(cont);
+        PG.controls.appendChild(retry);
       }
     };
 
@@ -771,15 +841,18 @@
       if (st.phase !== "choose") return;
       pgSfx("click", 0.16);
       st.dPick = choice;
-      // ~75% rigged in Dasha's favor so Denis hilariously cleans Twix's litter box!
+      st.roundWinner = null;
+      // ~72% rigged in Dasha's favor so Denis hilariously cleans Twix's litter box!
       const roll = Math.random();
       if (roll < 0.72) st.gPick = RPS_COUNTER[choice];
       else if (roll < 0.88) st.gPick = choice;
       else st.gPick = RPS_LOSER[choice];
       st.phase = "shake";
-      st.timer = 0.72;
-      st.banner = "РАЗ... ДВА... ТРИ...";
-      st.sub = "Твикс затаила дыхание у лотка!";
+      st.timer = 0.5;
+      st.banner = "РАЗ... ДВА... ТРИ!";
+      st.bannerCol = "#ffe066";
+      st.bannerBorder = "#ffe066";
+      st.sub = "Твикс внимательно следит у лотка...";
       rebuildButtons();
     };
 
@@ -788,10 +861,13 @@
         if (code === "Digit1" || code === "KeyA" || code === "ArrowLeft") pickMove("rock");
         else if (code === "Digit2" || code === "KeyS" || code === "ArrowDown") pickMove("scissors");
         else if (code === "Digit3" || code === "KeyD" || code === "ArrowRight") pickMove("paper");
+      } else if (st.phase === "reveal") {
+        st.timer = Math.min(st.timer, 0.05);
       } else if (st.phase === "done" && (code === "Enter" || code === "Space")) {
         finishPermGame({
           won: true,
           denisWon: st.denisWonMatch,
+          winner: st.denisWonMatch ? "denis" : "dasha",
           dashaWins: st.dashaWins,
           denisWins: st.denisWins,
         });
@@ -803,25 +879,30 @@
         st.timer -= dt;
         if (st.timer <= 0) {
           st.phase = "reveal";
-          st.timer = 1.45;
+          st.timer = 1.15;
           if (st.dPick === st.gPick) {
-            st.banner = "НИЧЬЯ! ПЕРЕИГРЫВАЕМ!";
+            st.roundWinner = "draw";
+            st.banner = "НИЧЬЯ — ПЕРЕИГРОВКА!";
+            st.bannerCol = "#ffe8a3";
+            st.bannerBorder = "#ffe066";
             st.sub = `Оба выбрали: ${RPS_NAMES[st.dPick]}`;
             pgSfx("browse", 0.14);
           } else if (RPS_COUNTER[st.dPick] === st.gPick) {
+            st.roundWinner = "dasha";
             st.dashaWins += 1;
             pgSfx("action_miss", 0.18);
-            st.banner = st.dashaWins >= st.goal
-              ? "ДАША ПОБЕДИЛА! ДЕНИС ИДЁТ К ЛОТКУ!"
-              : "ДАША ЗАБИРАЕТ РАУНД!";
-            st.sub = `${RPS_NAMES[st.gPick]} бьёт ${RPS_NAMES[st.dPick]}!`;
+            st.banner = "ДАША ВЫИГРАЛА РАУНД!";
+            st.bannerCol = "#ffc2d6";
+            st.bannerBorder = "#ff5c8a";
+            st.sub = rpsReason(st.gPick, st.dPick);
           } else {
+            st.roundWinner = "denis";
             st.denisWins += 1;
             pgSfx("ach", 0.16);
-            st.banner = st.denisWins >= st.goal
-              ? "НЕВЕРОЯТНАЯ ПОБЕДА ДЕНИСА!"
-              : "ДЕНИС ВЫРВАЛ РАУНД!";
-            st.sub = `${RPS_NAMES[st.dPick]} бьёт ${RPS_NAMES[st.gPick]}!`;
+            st.banner = "ДЕНИС ВЫИГРАЛ РАУНД!";
+            st.bannerCol = "#bfe4ff";
+            st.bannerBorder = "#4ea8de";
+            st.sub = rpsReason(st.dPick, st.gPick);
           }
         }
       } else if (st.phase === "reveal") {
@@ -830,25 +911,32 @@
           if (st.dashaWins >= st.goal || st.denisWins >= st.goal) {
             st.denisWonMatch = st.denisWins >= st.goal;
             st.phase = "march";
-            st.timer = st.denisWonMatch ? 0.6 : 1.5;
+            st.timer = st.denisWonMatch ? 0.55 : 1.15;
             st.scoopX = 116;
             st.banner = st.denisWonMatch
-              ? "ЧУДО! ДЕНИС ПОБЕДИЛ!"
-              : "ДЕНИС БЕРЁТ СОВОЧЕК И ИДЁТ УБИРАТЬ...";
+              ? `ИТОГ: ДЕНИС ПОБЕДИЛ ${st.denisWins}:${st.dashaWins}!`
+              : `ИТОГ: ДАША ПОБЕДИЛА ${st.dashaWins}:${st.denisWins}!`;
+            st.bannerCol = st.denisWonMatch ? "#b8ffcb" : "#ffc2d6";
+            st.bannerBorder = st.denisWonMatch ? "#7be088" : "#ff5c8a";
             st.sub = st.denisWonMatch
               ? "Даша: «Но ты же любименький — поможешь?»"
-              : "«Ну КАК ты опять угадала?! Ладно, Твикс, иду!»";
+              : "Денис берёт совочек и идёт убирать лоток Твикс!";
           } else {
             st.round += 1;
             st.phase = "choose";
-            st.banner = `РАУНД ${st.round} — ВЫБИРАЙ!`;
-            st.sub = "Лоток Твикс ждёт своего героя";
+            st.dPick = null;
+            st.gPick = null;
+            st.roundWinner = null;
+            st.banner = `РАУНД ${st.round} — ВЫБИРАЙ ЗНАК!`;
+            st.bannerCol = "#fff6dc";
+            st.bannerBorder = "#ff7aa2";
+            st.sub = "До 2 побед · [1] Камень  [2] Ножницы  [3] Бумага";
             rebuildButtons();
           }
         }
       } else if (st.phase === "march") {
         st.timer -= dt;
-        if (!st.denisWonMatch) st.scoopX = Math.min(340, st.scoopX + dt * 150);
+        if (!st.denisWonMatch) st.scoopX = Math.min(324, st.scoopX + dt * 165);
         if (st.timer <= 0) {
           st.phase = "done";
           rebuildButtons();
@@ -857,81 +945,113 @@
     };
 
     PG.render = (ctx, t) => {
-      // Cozy warm apartment bathroom/hallway tile backdrop
+      // Cozy warm apartment hallway backdrop
       px(ctx, 0, 0, VW, VH, "#2a1e2e");
       for (let ty = 0; ty < 176; ty += 24) {
         for (let tx = 0; tx < VW; tx += 24) {
           px(ctx, tx, ty, 22, 22, ((tx + ty) / 24) % 2 === 0 ? "#473545" : "#3f2e3e");
         }
       }
-      // Floor wood laminate
       px(ctx, 0, 176, VW, VH - 176, "#5c4738");
       for (let fy = 176; fy < VH; fy += 18) {
-        px(ctx, 0, fy, VW, 16, fy % 36 === 0 ? "#856a54" : "#775e4a");
+        px(ctx, 0, fy, VW, 16, fy % 36 === 0 ? "#8a6e58" : "#7a604b");
         px(ctx, 0, fy + 16, VW, 2, "#4a382b");
       }
-      // Burgundy curtain strip left & floral accent right
-      px(ctx, 0, 0, 26, 176, "#6e1c2b");
-      px(ctx, 20, 0, 6, 176, "#9c2f42");
-      px(ctx, VW - 26, 0, 26, 176, "#6e1c2b");
+      px(ctx, 0, 0, 22, 176, "#6e1c2b");
+      px(ctx, 16, 0, 6, 176, "#9c2f42");
+      px(ctx, VW - 22, 0, 22, 176, "#6e1c2b");
 
-      // Header strip (ample horizontal padding for crisp fit)
-      pixelRectOutline(ctx, 28, 14, VW - 56, 34, "#1e162b", "#ff7aa2", "#0d0914");
-      drawCrispText(ctx, st.banner, VW / 2, 23, 16, { col: "#fff6dc", maxW: VW - 84 });
+      // Header Banner
+      pixelRectOutline(ctx, 28, 10, VW - 56, 32, "#1c1429", st.bannerBorder, "#0d0914");
+      drawCrispText(ctx, st.banner, VW / 2, 18, 12, { col: st.bannerCol, maxW: VW - 84 });
 
-      // HP / Score Hearts
-      drawActorPortraitBox(ctx, "denis", 46, 62, 48, "#74c0fc", t);
-      drawActorPortraitBox(ctx, "dasha", VW - 94, 62, 48, "#ff7aa2", t);
-      drawCrispText(ctx, "ДЕНИС", 70, 114, 8, { col: "#bfe4ff" });
-      drawCrispText(ctx, "ДАША", VW - 70, 114, 8, { col: "#ffc2d6" });
+      // Portraits & Score Header
+      drawActorPortraitBox(ctx, "denis", 38, 52, 44, "#4ea8de", t);
+      drawActorPortraitBox(ctx, "dasha", VW - 82, 52, 44, "#ff5c8a", t);
+      drawCrispText(ctx, "ДЕНИС", 60, 100, 8, { col: "#bfe4ff" });
+      drawCrispText(ctx, "ДАША", VW - 60, 100, 8, { col: "#ffc2d6" });
+
+      // Big unmistakable Scoreboard centered between portraits!
+      pixelRectOutline(ctx, VW / 2 - 48, 54, 96, 34, "#151020", "#ffd070", "#0b0812");
+      drawCrispText(ctx, `${st.denisWins} : ${st.dashaWins}`, VW / 2, 62, 16, { col: "#ffe066" });
       // Win pips
       for (let i = 0; i < st.goal; i++) {
-        px(ctx, 104 + i * 16, 78, 12, 12, "#140e1f");
-        px(ctx, 106 + i * 16, 80, 8, 8, i < st.denisWins ? "#4a90d9" : "#2f2a42");
-        px(ctx, VW - 116 - i * 16, 78, 12, 12, "#140e1f");
-        px(ctx, VW - 114 - i * 16, 80, 8, 8, i < st.dashaWins ? "#ff5c8a" : "#2f2a42");
+        px(ctx, VW / 2 - 40 + i * 14, 93, 10, 10, "#120c1c");
+        px(ctx, VW / 2 - 38 + i * 14, 95, 6, 6, i < st.denisWins ? "#4ea8de" : "#302840");
+        px(ctx, VW / 2 + 30 - i * 14, 93, 10, 10, "#120c1c");
+        px(ctx, VW / 2 + 32 - i * 14, 95, 6, 6, i < st.dashaWins ? "#ff5c8a" : "#302840");
       }
 
-      // Arena Center Hands OR March to Twix's litter box!
       if (st.phase === "march" || st.phase === "done") {
-        // Twix litter box on right (photo_6 inspired!)
-        px(ctx, 356, 198, 66, 26, "#1f2432");
-        px(ctx, 360, 202, 58, 18, "#3e5c76");
-        px(ctx, 364, 204, 50, 10, "#9ab09e"); // clean litter
-        px(ctx, 368, 206, 8, 4, "#c9d6cb");
-        drawCrispText(ctx, "ЛОТОК ТВИКС", 389, 182, 8, { col: "#d2f5d8" });
-        // Twix watching smugly
-        if (window.PixelSprites && window.PixelSprites.drawPixelCat) {
-          window.PixelSprites.drawPixelCat(ctx, 326, 188, 2, t, { facingLeft: true });
-        } else {
-          drawActorPortraitBox(ctx, "twix", 296, 152, 42, "#ffd070", t);
+        // Litter box & Twix watching smugly (unobstructed floor composition!)
+        px(ctx, 344, 192, 74, 28, "#1f2432");
+        px(ctx, 348, 196, 66, 20, "#3e5c76");
+        px(ctx, 352, 198, 58, 12, "#9ab09e");
+        px(ctx, 356, 200, 8, 4, "#d2e0ce");
+        drawCrispText(ctx, "ЛОТОК ТВИКС", 381, 174, 8, { col: "#d2f5d8" });
+        if (window.PixelSprites && window.PixelSprites.drawTwix) {
+          window.PixelSprites.drawTwix(ctx, 294, 186, 2, t, { facingLeft: true });
         }
-        // Denis walking with litter scoop
         const bob = st.phase === "march" && !st.denisWonMatch ? Math.round(Math.abs(Math.sin(t * 14)) * 4) : 0;
-        const sx = Math.round(st.scoopX);
+        const sx = Math.min(244, Math.round(st.scoopX));
         if (window.PixelSprites && window.PixelSprites.drawCharacter) {
-          window.PixelSprites.drawCharacter(ctx, "denis", sx - 16, 168 - bob, 2, st.phase === "march" ? (Math.floor(t * 8) % 4) + 1 : 0, "winter", false, "right", { t });
+          window.PixelSprites.drawCharacter(ctx, "denis", sx - 16, 160 - bob, 2, st.phase === "march" ? (Math.floor(t * 8) % 4) + 1 : 0, "winter", false, "right", { t });
         }
         if (!st.denisWonMatch) {
-          // Pixel scoop
-          px(ctx, sx + 18, 190 - bob, 16, 4, "#d0d7e3");
-          px(ctx, sx + 30, 184 - bob, 10, 14, "#5c708a");
-          px(ctx, sx + 32, 186 - bob, 6, 10, "#8fa8c7");
+          px(ctx, sx + 18, 184 - bob, 16, 4, "#d0d7e3");
+          px(ctx, sx + 30, 178 - bob, 10, 14, "#5c708a");
+          px(ctx, sx + 32, 180 - bob, 6, 10, "#8fa8c7");
         }
+        // Final clear match outcome badge
+        pixelRectOutline(ctx, 104, 112, VW - 208, 34, "#191229", st.denisWonMatch ? "#7be088" : "#ff5c8a", "#0b0712");
+        drawCrispText(
+          ctx,
+          st.denisWonMatch ? "ДЕНИС ЧУДОМ ПОБЕДИЛ!" : "ДЕНИС ИДЁТ К ЛОТКУ ТВИКС!",
+          VW / 2,
+          123,
+          12,
+          { col: st.denisWonMatch ? "#a8ffc0" : "#ffbfd4", maxW: VW - 228 }
+        );
       } else {
-        const shake = st.phase === "shake" ? Math.round(Math.sin(t * 28) * 10) : 0;
-        const showLeft = st.phase === "shake" ? "rock" : st.dPick;
-        const showRight = st.phase === "shake" ? "rock" : st.gPick;
-        drawPixelHand(ctx, showLeft, 174, 140, false, 2, shake);
-        drawPixelHand(ctx, showRight, VW - 174, 140, true, 2, shake);
-        drawCrispText(ctx, "VS", VW / 2, 128, 16, { col: "#ffe066", shadow: "#b82952" });
-        // Twix referee below center
-        drawActorPortraitBox(ctx, "twix", VW / 2 - 20, 176, 40, "#ffd070", t);
+        // Big unmistakable VS Choice Cards with crisp Rock / Paper / Scissors icons!
+        const shake = st.phase === "shake" ? Math.round(Math.sin(t * 30) * 6) : 0;
+        const leftIcon = st.phase === "choose" ? "unknown" : (st.phase === "shake" ? "rock" : st.dPick);
+        const rightIcon = st.phase === "choose" ? "unknown" : (st.phase === "shake" ? "rock" : st.gPick);
+        const dGlow = st.roundWinner === "denis" ? "#7be088" : "#4ea8de";
+        const gGlow = st.roundWinner === "dasha" ? "#ff7aa2" : "#ff5c8a";
+
+        // Left Card (Denis)
+        pixelRectOutline(ctx, 98, 110, 106, 86, st.roundWinner === "denis" ? "#1e3b2a" : "#1c1830", dGlow, "#0d0914");
+        drawRpsIcon(ctx, leftIcon, 151, 148, 2, shake);
+        drawCrispText(
+          ctx,
+          st.dPick && st.phase === "reveal" ? `ДЕНИС: ${RPS_NAMES[st.dPick]}` : "ДЕНИС: ?",
+          151,
+          182,
+          8,
+          { col: "#bfe4ff", maxW: 98 }
+        );
+
+        // Center Twix referee portrait
+        drawActorPortraitBox(ctx, "twix", VW / 2 - 20, 134, 40, "#ffd070", t);
+        drawCrispText(ctx, "VS", VW / 2, 116, 12, { col: "#ffe066", shadow: "#b82952" });
+
+        // Right Card (Dasha)
+        pixelRectOutline(ctx, VW - 204, 110, 106, 86, st.roundWinner === "dasha" ? "#421c30" : "#1c1830", gGlow, "#0d0914");
+        drawRpsIcon(ctx, rightIcon, VW - 151, 148, 2, shake);
+        drawCrispText(
+          ctx,
+          st.gPick && st.phase === "reveal" ? `ДАША: ${RPS_NAMES[st.gPick]}` : "ДАША: ?",
+          VW - 151,
+          182,
+          8,
+          { col: "#ffc2d6", maxW: 98 }
+        );
       }
 
-      // Subtitle bar (ample padding so text never overflows)
-      pixelRectOutline(ctx, 24, VH - 40, VW - 48, 28, "#181124", "#ffd070", "#0d0914");
-      drawCrispText(ctx, st.sub, VW / 2, VH - 31, 8, { col: "#ffe8a3", maxW: VW - 72 });
+      // Bottom high-contrast subtitle strip
+      pixelRectOutline(ctx, 24, VH - 36, VW - 48, 26, "#181124", "#ffd070", "#0d0914");
+      drawCrispText(ctx, st.sub, VW / 2, VH - 28, 8, { col: "#ffe8a3", maxW: VW - 68 });
     };
 
     rebuildButtons();
@@ -1203,7 +1323,7 @@
       // Header & scoreboard
       pixelRectOutline(ctx, 48, 8, VW - 96, 28, "#1b1426", "#c8232c", "#0c0812");
       drawCrispText(ctx, st.banner, VW / 2, 14, 16, { col: "#fff6dc", maxW: VW - 110 });
-      drawCrispText(ctx, `ГОЛЫ: ${st.goals}/${st.maxShots}`, 76, 240, 8, { col: "#ffe066" });
+      drawCrispText(ctx, `УДАР ${Math.min(st.maxShots, st.shots + (st.phase === "done" ? 0 : 1))}/${st.maxShots} · ГОЛЫ: ${st.goals}`, 98, 240, 8, { col: "#ffe066" });
       drawCrispText(ctx, st.sub, VW / 2, 246, 8, { col: "#e6fff0", maxW: VW - 160 });
     };
 
@@ -1400,18 +1520,29 @@
         px(ctx, 24, VH - 44, VW - 48, 4, "#69ff97");
       }
 
-      // Targets (retro pixel enemy silhouettes with green crosshair highlight!)
+      // Crisp pixel enemy bot silhouettes (helmet, tactical vest, pulsing red outline!)
       for (let i = 0; i < st.targets.length; i++) {
         const tg = st.targets[i];
         const ratio = Math.max(0.2, tg.life / tg.maxLife);
-        pixelDisc(ctx, tg.x, tg.y, 16, 16, "#14101c", 2);
-        pixelDisc(ctx, tg.x, tg.y, 13, 13, "#d92b32", 2);
-        pixelDisc(ctx, tg.x, tg.y, 8, 8, "#fff5e6", 2);
-        pixelDisc(ctx, tg.x, tg.y, 4, 4, "#d92b32", 2);
-        // Shrinking timer ring bar
-        px(ctx, tg.x - 14, tg.y + 18, 28, 4, "#111");
-        px(ctx, tg.x - 14, tg.y + 18, Math.round(28 * ratio), 4, "#f2d03b");
-        drawCrispText(ctx, tg.name, tg.x, tg.y - 28, 8, { col: "#fff6dc" });
+        const tx = Math.round(tg.x);
+        const ty = Math.round(tg.y);
+        // Shadow
+        pixelDisc(ctx, tx, ty + 18, 12, 4, "rgba(20,16,12,0.38)", 2);
+        // Glowing red enemy aura
+        pixelDisc(ctx, tx, ty + 2, 16, 18, "rgba(255,58,68,0.28)", 2);
+        // Torso / tactical vest
+        px(ctx, tx - 9, ty - 2, 18, 18, "#17141f");
+        px(ctx, tx - 7, ty, 14, 14, "#4a4e5c");
+        px(ctx, tx - 5, ty + 2, 10, 8, "#d9363e"); // bright target chest plate
+        // Head + helmet + visor
+        px(ctx, tx - 6, ty - 14, 12, 12, "#17141f");
+        px(ctx, tx - 5, ty - 13, 10, 9, "#3d4f3d"); // helmet
+        px(ctx, tx - 4, ty - 8, 8, 4, "#f0c8a8");
+        px(ctx, tx - 4, ty - 10, 8, 2, "#ff5c66"); // glowing visor line
+        // Shrinking timer bar
+        px(ctx, tx - 14, ty + 20, 28, 4, "#111");
+        px(ctx, tx - 14, ty + 20, Math.round(28 * ratio), 4, "#f2d03b");
+        drawCrispText(ctx, tg.name, tx, ty - 26, 8, { col: "#fff6dc" });
       }
 
       // Top CS2 scoreboard bar
@@ -1427,38 +1558,67 @@
     rebuildButtons();
   }
 
-  /* ---------- Mini-game 4: dance_10studio (10studio Rhythm Dance) ---------- */
+  /* ---------- Mini-game 4: dance_10studio (10STUDIO · ТАНЕЦ ДАШИ, 4-lane falling arrows) ---------- */
   function setupDance10Studio() {
     const laneCols = ["#ff5c8a", "#ffe066", "#59d9a6", "#74b8ff"];
-    const laneLabels = ["L", "D", "U", "R"];
     const laneArrows = ["<", "v", "^", ">"];
     const st = {
       phase: "play", // play | done
       notes: [],
-      nextSpawn: 0.3,
+      nextSpawn: 0.25,
       score: 0,
       hits: 0,
       goal: 12,
       misses: 0,
       combo: 0,
-      feedback: "ТАНЦУЙ В РИТМ!",
+      bestCombo: 0,
+      feedback: "ЛОВИ СТРЕЛКИ В РИТМ!",
+      fbColor: "#ff9ebb",
       fbTimer: 0,
       dashaBounce: 0,
       laneFlash: [0, 0, 0, 0],
+      hitRings: [0, 0, 0, 0],
+      hearts: [],
     };
     PG.state = st;
 
-    const hitY = 202;
+    const hitY = 196;
     const laneX = (i) => 162 + i * 52;
+
+    const resetGame = () => {
+      st.phase = "play";
+      st.notes = [];
+      st.nextSpawn = 0.25;
+      st.score = 0;
+      st.hits = 0;
+      st.misses = 0;
+      st.combo = 0;
+      st.bestCombo = 0;
+      st.feedback = "ЛОВИ СТРЕЛКИ В РИТМ!";
+      st.fbColor = "#ff9ebb";
+      st.fbTimer = 0;
+      st.dashaBounce = 0;
+      st.hearts = [];
+      rebuildButtons();
+    };
+
+    const spawnHeart = (x, y) => {
+      st.hearts.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 16,
+        vy: -24 - Math.random() * 14,
+        life: 1.3,
+      });
+    };
 
     const pressLane = (lane) => {
       if (st.phase === "done") {
-        finishPermGame({ won: true, score: st.score, hits: st.hits });
+        finishPermGame({ won: true, score: st.score, hits: st.hits, bestCombo: st.bestCombo });
         return;
       }
-      st.laneFlash[lane] = 0.25;
+      st.laneFlash[lane] = 0.22;
       let bestIdx = -1;
-      let bestDist = 34;
+      let bestDist = 36;
       for (let i = 0; i < st.notes.length; i++) {
         const n = st.notes[i];
         if (n.lane !== lane || n.hit) continue;
@@ -1470,21 +1630,28 @@
         n.hit = true;
         st.hits += 1;
         st.combo += 1;
+        st.bestCombo = Math.max(st.bestCombo, st.combo);
         const perfect = bestDist < 14;
-        st.score += perfect ? 150 : 100;
+        const mult = st.combo >= 6 ? 2 : 1;
+        st.score += (perfect ? 150 : 100) * mult;
         st.feedback = perfect ? "ИДЕАЛЬНО!" : "В РИТМ!";
+        st.fbColor = perfect ? "#ffe066" : "#7be088";
         st.fbTimer = 0.55;
         st.dashaBounce = 1;
+        st.hitRings[lane] = 0.35;
+        spawnHeart(VW - 68, 128);
         pgSfx("clink", 0.16);
         if (st.hits >= st.goal) {
           st.phase = "done";
-          st.feedback = "СВЯЗКА НА 100%! КРАСОТА!";
+          st.feedback = "СВЯЗКА НА 100%!";
+          st.fbColor = "#a8ffc0";
           pgSfx("ach", 0.22);
           rebuildButtons();
         }
       } else {
         st.combo = 0;
         st.feedback = "МИМО!";
+        st.fbColor = "#ff8fa3";
         st.fbTimer = 0.4;
         pgSfx("action_miss", 0.12);
       }
@@ -1494,20 +1661,26 @@
       clearControls();
       if (st.phase === "play") {
         laneArrows.forEach((lbl, idx) => {
-          const b = makeBtn(lbl, `border-color:${laneCols[idx]};min-width:68px;min-height:48px;font-size:20px;`);
+          const b = makeBtn(
+            lbl,
+            `border-color:${laneCols[idx]};background:#1e1830;min-width:72px;min-height:50px;font-size:20px;`
+          );
           b.addEventListener("pointerdown", (e) => { e.preventDefault(); pressLane(idx); });
           PG.controls.appendChild(b);
         });
       } else {
-        const b = makeBtn("ЗАВЕРШИТЬ ТАНЕЦ", "border-color:#7be088;background:#1e3826;min-width:210px;");
-        b.addEventListener("click", () => finishPermGame({ won: true, score: st.score, hits: st.hits }));
-        PG.controls.appendChild(b);
+        const cont = makeBtn("ПРОДОЛЖИТЬ", "border-color:#7be088;background:#1e3d28;min-width:168px;min-height:50px;padding:0 16px;");
+        cont.addEventListener("click", () => finishPermGame({ won: true, score: st.score, hits: st.hits, bestCombo: st.bestCombo }));
+        const retry = makeBtn("ЕЩЁ РАЗ", "border-color:#ffd070;background:#2e2418;min-width:136px;min-height:50px;padding:0 14px;");
+        retry.addEventListener("click", () => resetGame());
+        PG.controls.appendChild(cont);
+        PG.controls.appendChild(retry);
       }
     };
 
     PG.onKey = (code) => {
       if (st.phase === "done" && (code === "Space" || code === "Enter")) {
-        finishPermGame({ won: true, score: st.score, hits: st.hits });
+        finishPermGame({ won: true, score: st.score, hits: st.hits, bestCombo: st.bestCombo });
         return;
       }
       if (code === "ArrowLeft" || code === "KeyA") pressLane(0);
@@ -1517,19 +1690,29 @@
     };
 
     PG.update = (dt) => {
-      for (let i = 0; i < 4; i++) st.laneFlash[i] = Math.max(0, st.laneFlash[i] - dt);
+      for (let i = 0; i < 4; i++) {
+        st.laneFlash[i] = Math.max(0, st.laneFlash[i] - dt);
+        st.hitRings[i] = Math.max(0, st.hitRings[i] - dt);
+      }
       if (st.fbTimer > 0) st.fbTimer = Math.max(0, st.fbTimer - dt);
       st.dashaBounce = Math.max(0, st.dashaBounce - dt * 3.5);
+      for (let i = st.hearts.length - 1; i >= 0; i--) {
+        const h = st.hearts[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.life -= dt;
+        if (h.life <= 0) st.hearts.splice(i, 1);
+      }
       if (st.phase !== "play") return;
       st.nextSpawn -= dt;
       if (st.nextSpawn <= 0 && st.hits + st.notes.length < st.goal + 6) {
         const lane = Math.floor(Math.random() * 4);
-        st.notes.push({ lane, y: 52, hit: false });
+        st.notes.push({ lane, y: 48, hit: false });
         st.nextSpawn = 0.62;
       }
       for (let i = st.notes.length - 1; i >= 0; i--) {
         const n = st.notes[i];
-        n.y += dt * 96;
+        n.y += dt * 92;
         if (n.hit) st.notes.splice(i, 1);
         else if (n.y > hitY + 38) {
           st.misses += 1;
@@ -1540,38 +1723,67 @@
     };
 
     PG.render = (ctx, t) => {
-      // Stylish 10studio warm parquet + full-wall mirror
-      px(ctx, 0, 0, VW, 168, "#292336");
-      px(ctx, 20, 26, VW - 40, 118, "#6a829e");
-      px(ctx, 22, 28, VW - 44, 18, "#9ab6d4");
-      // Mirror diagonal gleam
-      const gx = 40 + Math.round(((t * 60) % (VW - 120)));
-      px(ctx, gx, 28, 18, 114, "rgba(255,255,255,0.16)");
-      // Wood studio floor
-      px(ctx, 0, 168, VW, VH - 168, "#9e7045");
-      for (let fy = 168; fy < VH; fy += 16) {
-        px(ctx, 0, fy, VW, 14, fy % 32 === 0 ? "#ba8754" : "#ad7a49");
-        px(ctx, 0, fy + 14, VW, 2, "#754f2b");
+      // Warm 10studio interior wall + framed full-wall mirror with vanity bulbs
+      px(ctx, 0, 0, VW, 166, "#2c2233");
+      px(ctx, 0, 0, VW, 5, "#ff7aa2");
+      px(ctx, 20, 38, VW - 40, 108, "#1b1424");
+      px(ctx, 24, 42, VW - 48, 100, "#64809c");
+      px(ctx, 24, 42, VW - 48, 22, "#85a4c4");
+      const gx = 36 + Math.round(((t * 46) % (VW - 120)));
+      px(ctx, gx, 42, 20, 100, "rgba(255,255,255,0.14)");
+      for (let bx = 38; bx < VW - 32; bx += 42) {
+        px(ctx, bx, 34, 6, 6, Math.sin(t * 2.5 + bx * 0.04) > -0.4 ? "#fff6cc" : "#ffe08a");
       }
 
-      // Left: Dasha dancing live! Right: Denis cheering from bench!
+      // Warm honey oak studio floor
+      px(ctx, 0, 166, VW, VH - 166, "#9e7045");
+      for (let fy = 166; fy < VH; fy += 16) {
+        px(ctx, 0, fy, VW, 14, fy % 32 === 0 ? "#c2905a" : "#b3814e");
+        px(ctx, 0, fy + 14, VW, 2, "#78512c");
+      }
+
+      // Left speaker EQ bars + Right velvet bench
+      px(ctx, 18, 134, 24, 54, "#1a1d26");
+      const eq = Math.round((Math.sin(t * 6.5) * 0.5 + 0.5) * 14);
+      px(ctx, 21, 174 - eq, 5, 4 + eq, "#ff5c8a");
+      px(ctx, 28, 172 - (14 - eq), 5, 6 + (14 - eq), "#ffe066");
+      px(ctx, 35, 174 - Math.round(eq * 0.6), 4, 4 + Math.round(eq * 0.6), "#72efdd");
+      px(ctx, 366, 164, 96, 40, "#291a2b");
+      px(ctx, 370, 168, 88, 32, "#7d324d");
+      px(ctx, 374, 172, 80, 12, "#a84568");
+
+      // Dasha dancing live (left) + Denis seated cozily cheering (right)
       const dHop = Math.round(st.dashaBounce * 10 + Math.abs(Math.sin(t * 5.2)) * 3);
       if (window.PixelSprites && window.PixelSprites.drawCharacter) {
-        window.PixelSprites.drawCharacter(ctx, "dasha", 56, 134 - dHop, 2.2, (Math.floor(t * 6) % 4) + 1, "spring", false, "down", { t });
-        window.PixelSprites.drawCharacter(ctx, "denis", VW - 96, 138, 2.1, 0, "spring", true, "left", { t });
+        window.PixelSprites.drawCharacter(ctx, "dasha", 50, 134 - dHop, 2.2, (Math.floor(t * 6) % 4) + 1, "spring", false, "down", { t });
+        if (window.PixelSprites.drawSitLieCharacter) {
+          window.PixelSprites.drawSitLieCharacter(ctx, "denis", "sit", 412, 194, 2.0, "spring", t);
+        } else {
+          window.PixelSprites.drawCharacter(ctx, "denis", 384, 136, 2.0, 0, "spring", true, "left", { t });
+        }
       }
-      if (st.combo >= 2 && window.PixelSprites && window.PixelSprites.drawPixelHeart) {
-        window.PixelSprites.drawPixelHeart(ctx, VW - 88, 108 + Math.round(Math.sin(t * 7) * 4), 2, "#ff4d6d", "#ffd0d9");
-      }
-      drawCrispText(ctx, "ДАША", 72, 224, 8, { col: "#ffc2d6" });
-      drawCrispText(ctx, "ДЕНИС", VW - 78, 224, 8, { col: "#bfe4ff" });
+      st.hearts.forEach((h) => {
+        if (window.PixelSprites && window.PixelSprites.drawPixelHeart) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, h.life));
+          window.PixelSprites.drawPixelHeart(ctx, Math.round(h.x), Math.round(h.y), 2, "#ff5c8a", "#ffd6e6");
+          ctx.globalAlpha = 1;
+        }
+      });
+      drawCrispText(ctx, "ДАША", 84, 224, 8, { col: "#ffc2d6" });
+      drawCrispText(ctx, "ДЕНИС", 412, 224, 8, { col: "#bfe4ff" });
 
-      // 4-lane rhythm highway
-      pixelRectOutline(ctx, 132, 46, 216, 186, "rgba(18,14,28,0.88)", "#ff7aa2", "#090612");
+      // Crisp 4-lane falling-arrows highway
+      pixelRectOutline(ctx, 132, 42, 216, 186, "rgba(18,14,28,0.88)", "#ff7aa2", "#090612");
       for (let i = 0; i < 4; i++) {
         const lx = laneX(i);
-        px(ctx, lx - 18, 48, 36, 182, st.laneFlash[i] > 0 ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.04)");
-        // Hit zone pad
+        px(ctx, lx - 18, 44, 36, 182, st.laneFlash[i] > 0 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.04)");
+        // Expanding beat-hit glow ring!
+        if (st.hitRings[i] > 0) {
+          const ringR = Math.round(16 + (0.35 - st.hitRings[i]) * 26);
+          ctx.globalAlpha = Math.max(0, st.hitRings[i] / 0.35);
+          pixelDisc(ctx, lx, hitY, ringR, Math.round(ringR * 0.72), laneCols[i], 2);
+          ctx.globalAlpha = 1;
+        }
         pixelRectOutline(ctx, lx - 16, hitY - 12, 32, 24, st.laneFlash[i] > 0 ? laneCols[i] : "#1d1830", laneCols[i], "#0e0a18");
         drawCrispText(ctx, laneArrows[i], lx, hitY - 8, 16, { col: "#fff8ee" });
       }
@@ -1584,11 +1796,34 @@
         drawCrispText(ctx, laneArrows[n.lane], lx, Math.round(n.y) - 7, 12, { col: "#1a1426", out: "#ffffff" });
       }
 
-      // Header
-      pixelRectOutline(ctx, 42, 8, VW - 84, 28, "#1b1426", "#ffd070", "#090612");
-      drawCrispText(ctx, `10STUDIO  ·  ${st.hits}/${st.goal}  ·  ${st.score}`, 140, 14, 12, { col: "#ffe066" });
-      drawCrispText(ctx, st.feedback, VW - 128, 14, 12, { col: "#ff9ebb", maxW: 168 });
-      void laneLabels;
+      // Final clear win overlay card inside highway when done
+      if (st.phase === "done") {
+        pixelRectOutline(ctx, 138, 92, 204, 72, "#191229", "#7be088", "#090612");
+        drawCrispText(ctx, "СВЯЗКА НА 100%!", VW / 2, 102, 12, { col: "#a8ffc0", maxW: 190 });
+        drawCrispText(ctx, `ОЧКИ: ${st.score}`, VW / 2, 124, 12, { col: "#ffe066", maxW: 190 });
+        drawCrispText(ctx, `ЛУЧШЕЕ КОМБО: x${st.bestCombo}`, VW / 2, 144, 8, { col: "#ffc2d6", maxW: 190 });
+      }
+
+      // Header & bottom status
+      pixelRectOutline(ctx, 24, 8, VW - 48, 26, "#1b1426", "#ff7aa2", "#090612");
+      drawCrispText(ctx, `10STUDIO · ${st.hits}/${st.goal} · ${st.score}`, 36, 16, 8, { col: "#ffe066", align: "left" });
+      drawCrispText(
+        ctx,
+        st.combo >= 2 && st.phase === "play" ? `КОМБО x${st.combo}!` : st.feedback,
+        VW - 36,
+        16,
+        8,
+        { col: st.fbColor, align: "right", maxW: 190 }
+      );
+      pixelRectOutline(ctx, 24, VH - 36, VW - 48, 26, "#181124", "#ffd070", "#0d0914");
+      drawCrispText(
+        ctx,
+        st.phase === "done" ? "Денис аплодирует стоя: «Самая красивая танцовщица Перми!»" : "Жми стрелки / WASD или кнопки снизу, когда нота в рамке!",
+        VW / 2,
+        VH - 28,
+        8,
+        { col: "#ffe8a3", maxW: VW - 68 }
+      );
     };
 
     rebuildButtons();

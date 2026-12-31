@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Редактор текстов · Даша и Денис</title>
+  <link rel="icon" href="../media/sprites/ui/dd-192.png">
+  <link rel="stylesheet" href="admin.css?v=10">
+</head>
+<body>
+  <header>
+    <a class="brand" href="../" title="Открыть игру"><img src="../media/sprites/ui/dd-192.png" alt="">Даша и Денис</a>
+    <span class="division">Редактор текстов</span>
+    <span id="state" role="status">Загрузка…</span>
+    <button id="manage" class="primary" disabled>Публикация <svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></button>
+  </header>
+  <div id="alert" role="alert" hidden></div>
+  <main>
+    <aside>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="search" type="search" autocomplete="off" placeholder="Поиск по текстам" aria-label="Поиск по всем текстам">
+      </label>
+      <nav id="categories" aria-label="Разделы"></nav>
+      <div class="foot">
+        <label><input id="local" type="checkbox" disabled> Применять в этом браузере</label>
+        <p>Показывать мои правки при обычном запуске игры на этом устройстве.</p>
+        <a href="../" target="_blank" rel="noopener">Открыть игру ↗</a>
+      </div>
+    </aside>
+    <section class="list">
+      <div class="listhead">
+        <h2 id="listname">Тексты</h2>
+        <select id="chapter" hidden aria-label="Фильтр по месяцу"></select>
+      </div>
+      <div id="results"></div>
+    </section>
+    <article>
+      <button id="back">← К списку</button>
+      <div id="empty" hidden>Выберите текст в списке.</div>
+      <div id="editor" hidden>
+        <div class="eyebrow" id="section"></div>
+        <h1 id="field"></h1>
+        <img id="photo" hidden alt="Фотография из альбома">
+        <div class="row"><label for="text">Текст в игре</label><span id="limit"></span></div>
+        <textarea id="text" spellcheck="true" rows="5" aria-labelledby="field"></textarea>
+        <div class="row actions">
+          <button id="reset">Отменить правку</button>
+          <button id="preview" class="primary">Посмотреть в игре ↗</button>
+        </div>
+        <details id="original"><summary>Опубликованный текст</summary><p id="previous"></p></details>
+        <div class="row small"><b>Как выглядит текст</b><span>Игровой шрифт</span></div>
+        <div id="sample"><div id="by"></div><div id="render"></div></div>
+      </div>
+    </article>
+  </main>
+  <dialog id="publish" aria-labelledby="pubTitle">
+    <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+    <h2 id="pubTitle">Публикация на GitHub Pages</h2>
+    <p id="changes"></p>
+    <p>Черновик доступен в этом браузере. Чтобы обновить игру для всех, нужен доступ на запись в репозиторий.</p>
+    <ol>
+      <li>Скачайте файл <strong>content-overrides.json</strong>. Он включает опубликованные тексты и ваши изменения.</li>
+      <li>Откройте GitHub и перетащите файл в корень проекта. Сохраните его под тем же именем.</li>
+      <li>Подтвердите изменения кнопкой <b>Commit changes</b> в ветке <b>main</b>. После сборки Pages обновите редактор.</li>
+    </ol>
+    <div class="row"><button id="download" class="primary">Скачать JSON</button>
+    <a class="button" href="https://github.com/dwalkkk/dasha-denis-2026/upload/main/" target="_blank" rel="noopener">Открыть GitHub ↗</a></div>
+    <hr>
+    <div class="row"><button id="import">Импорт JSON</button><input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="discard">Сбросить черновик</button></div>
+    <p id="notice" role="status"></p>
+  </dialog>
+  <script src="../data.js?v=10&amp;build=14"></script>
+  <script src="../content-lines.js?v=10&amp;build=14"></script>
+  <script src="../content-runtime.js?v=10&amp;build=14"></script>
+  <script src="admin.js?v=10"></script>
+</body>
+</html>

@@ -89,6 +89,7 @@ fn allowed_components(parts: &[&str]) -> bool {
             ext,
             "html" | "css" | "js" | "json" | "webmanifest" | "ico" | "png" | "svg"
         ),
+        ("admin", 2) => matches!(parts[1], "index.html" | "admin.css" | "admin.js"),
         ("fonts", _) => matches!(ext, "ttf" | "otf" | "woff" | "woff2"),
         ("media", _) => {
             !matches!(parts.get(1), Some(&"references"))
@@ -135,6 +136,7 @@ fn resolve_asset(root: &Path, path: &str) -> Option<PathBuf> {
     let decoded = percent_decode_str(path).decode_utf8().ok()?;
     let logical = match decoded.as_ref() {
         "" => "index.html",
+        "admin/" => "admin/index.html",
         other => other,
     };
     let parts: Vec<_> = logical.split('/').collect();
@@ -261,7 +263,7 @@ async fn route(State(game): State<Arc<Game>>, req: Request) -> Response {
             ),
         };
     }
-    if path == PREFIX {
+    if path == PREFIX || path == "/admin" || path == format!("{PREFIX}/admin") {
         let query = req
             .uri()
             .query()
@@ -464,6 +466,11 @@ mod tests {
         let root = d.path().canonicalize().unwrap();
         fs::create_dir_all(root.join("media")).unwrap();
         fs::create_dir_all(root.join(".git")).unwrap();
+        fs::create_dir_all(root.join("admin")).unwrap();
+        fs::write(root.join("admin/index.html"), "x").unwrap();
+        assert!(resolve_asset(&root, "/admin/").is_some());
+        assert!(resolve_asset(&root, "/dasha-denis-2026/admin/").is_some());
+        assert!(!allowed_components(&["admin", "misc.js"]));
         for f in ["index.html", "media/a b.mp4", ".git/config", "secret.py"] {
             fs::write(root.join(f), "x").unwrap();
         }

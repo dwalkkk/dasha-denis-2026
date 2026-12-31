@@ -59,6 +59,7 @@
   }
 
   function drawCrispText(ctx, text, x, y, size, opts) {
+    text = window.MDContent?.line(text) ?? text;
     const o = opts || {};
     let sz = snap8(size || 16);
     const font = getFontFamily();
@@ -594,7 +595,7 @@
   function makeBtn(label, styleExtra) {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = label;
+    b.textContent = window.MDContent?.line(label) ?? label;
     const font = getFontFamily();
     b.style.cssText =
       "display:inline-flex;align-items:center;justify-content:center;gap:6px;" +

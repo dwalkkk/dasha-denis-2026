@@ -677,7 +677,8 @@
     const ctx = S.ctx;
     const W = S.W;
     const dpr = S.dpr;
-    const sc = SCENES[S.scene];
+    const scene = SCENES[S.scene];
+    const sc = { title: window.MDContent?.line(scene.title) ?? scene.title, sub: window.MDContent?.line(scene.sub) ?? scene.sub };
     const compact = S.cssH <= 420;
     const topY = Math.round((compact ? 8 : 14) * dpr);
     const tSize = snap8((compact ? 16 : clamp(S.cssH * 0.032, 16, 24)) * dpr);
@@ -860,7 +861,7 @@
 
     const dots = SCENES.map((sc, i) => {
       const b = makeBtn(String(i + 1), "padding:0;width:44px;min-width:44px;");
-      b.title = sc.title;
+      b.title = window.MDContent?.line(sc.title) ?? sc.title;
       b.addEventListener("click", (e) => { e.stopPropagation(); goScene(i, true); });
       dock.appendChild(b);
       return b;

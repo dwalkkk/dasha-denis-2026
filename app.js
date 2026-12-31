@@ -543,7 +543,16 @@
     }
   }
 
+  const menuSources = new WeakMap();
   function applyMetaUI() {
+    for (const id of ["btn-title-wardrobe","btn-title-settings","btn-reset-progress","btn-finale-map","btn-replay-finale",
+      "btn-open-finale-gallery","btn-open-letter","btn-epilogue","btn-letter-back","btn-letter-epilogue"]) {
+      for (const node of $(id)?.childNodes || []) {
+        if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+        if (!menuSources.has(node)) menuSources.set(node,node.textContent.trim());
+        node.textContent = " " + authoredText(menuSources.get(node)) + " ";
+      }
+    }
     $("title-left").textContent = DATA.meta.titleLeft || "ДАША";
     $("title-right").textContent = DATA.meta.titleRight || "ДЕНИС";
     $("title-subtitle").textContent = DATA.meta.subtitle || "Пермь · игра о нашем 2026";
@@ -561,7 +570,7 @@
     const { total, viewed } = getStats();
     const hasProg = hasSavedProgress();
     const startLbl = $("btn-start-label");
-    if (startLbl) startLbl.textContent = hasProg ? "Продолжить" : "Начать";
+    if (startLbl) startLbl.textContent = authoredText(hasProg ? "Продолжить" : "Начать");
     if ($("btn-reset-progress")) {
       $("btn-reset-progress").classList.toggle("hidden", !hasProg);
     }
@@ -571,7 +580,7 @@
     const openedCh = (state.trail && state.trail.opened) ? state.trail.opened.size : 0;
     $("title-progress").textContent = hasProg
       ? `открыто ${viewed} из ${total} ${pluralMemories(total)} · ${openedCh} из 12 глав`
-      : "для тебя, Даша · начни наше путешествие по Перми 2026";
+      : authoredText("для тебя, Даша · начни наше путешествие по Перми 2026");
     $("map-progress").textContent = `${viewed}/${total}`;
   }
 
@@ -1110,6 +1119,7 @@
     }
 
     function label(wx, wy, text, opts) {
+      text = authoredText(text);
       if (!ensure() || !text) return;
       const o = opts || {};
       const fontPx = snapFontPx(o.size || 12);
@@ -1138,6 +1148,7 @@
     }
 
     function tag(wx, wy, text, borderCol, textCol, bgCol) {
+      text = authoredText(text);
       if (!ensure() || !text) return;
       const fontPx = snapFontPx(12);
       const op = Math.max(1, Math.round(fontPx / 8));
@@ -3911,45 +3922,45 @@
     if (state.interior) {
       const lm = state.interior.landmark;
       if (lm === "apartment") {
-        if (!st.vkusnoOrdered) txt.textContent = "Забери доставку «Вкусно — и точка» и погладь Твикс";
-        else if (!st.movieWatched) txt.textContent = "Устройтесь на диване и посмотрите фильм";
-        else if (!st.rpsPlayed) txt.textContent = "Подойди к лотку Твикс — сыграем в камень-ножницы-бумага!";
-        else txt.textContent = "Наш дом в Перми · Всё уютно, можно гулять дальше";
+        if (!st.vkusnoOrdered) txt.textContent = authoredText("Забери доставку «Вкусно — и точка» и погладь Твикс");
+        else if (!st.movieWatched) txt.textContent = authoredText("Устройтесь на диване и посмотрите фильм");
+        else if (!st.rpsPlayed) txt.textContent = authoredText("Подойди к лотку Твикс — сыграем в камень-ножницы-бумага!");
+        else txt.textContent = authoredText("Наш дом в Перми · Всё уютно, можно гулять дальше");
         return;
       }
       if (lm === "zvezda_stadium") {
         txt.textContent = st.zvezdaScored
-          ? "Серия выиграна! Попробуй обводку в центре поля."
-          : "В центре — обводка, справа — пенальти. Забей 2 из 5!";
+          ? authoredText("Серия выиграна! Попробуй обводку в центре поля.")
+          : authoredText("В центре — обводка, справа — пенальти. Забей 2 из 5!");
         return;
       }
       if (lm === "magnit") {
         txt.textContent = st.magnitSnacks
-          ? "Снеки и напитки взяты! Теперь в пекарню «Чудо»"
-          : "Возьми напитки и снеки для похода в клуб";
+          ? authoredText("Снеки и напитки взяты! Теперь в пекарню «Чудо»")
+          : authoredText("Возьми напитки и снеки для похода в клуб");
         return;
       }
       if (lm === "bakery_chudo") {
         txt.textContent = st.chudoBuns
-          ? "Булочки из «Чуда» с собой! Путь в «АРЕНУ 24/7» открыт"
-          : "Захвати свежие булочки и запеканку у витрины";
+          ? authoredText("Булочки из «Чуда» с собой! Путь в «АРЕНУ 24/7» открыт")
+          : authoredText("Захвати свежие булочки и запеканку у витрины");
         return;
       }
       if (lm === "arena_pc") {
         txt.textContent = st.arenaPlayed
-          ? "Катка в PREMIUM на 5 часов сыграна! Лучшая напарница"
-          : "Садитесь за свободные места PREMIUM на 5 часов в CS2!";
+          ? authoredText("Катка в PREMIUM на 5 часов сыграна! Лучшая напарница")
+          : authoredText("Садитесь за свободные места PREMIUM на 5 часов в CS2!");
         return;
       }
       if (lm === "dance_10studio") {
         txt.textContent = st.danceDone
-          ? "Твоя связка в «10studio» прекрасна! Денис в восторге"
-          : "Загляни на танцпол в «10studio» — Денис смотрит с дивана!";
+          ? authoredText("Твоя связка в «10studio» прекрасна! Денис в восторге")
+          : authoredText("Загляни на танцпол в «10studio» — Денис смотрит с дивана!");
         return;
       }
       if (lm === "tsum_ddx") {
         if (gymDoneCount < gymGamesCount) txt.textContent = `ЦУМ · DDX Fitness (${gymDoneCount}/${gymGamesCount} тренажёров)`;
-        else txt.textContent = "Все 5 тренажёров DDX пройдены! Выходим на Эспланаду";
+        else txt.textContent = authoredText("Все 5 тренажёров DDX пройдены! Выходим на Эспланаду");
         return;
       }
       txt.textContent = state.interior.room?.title || "Пермь";
@@ -4021,7 +4032,7 @@
       state.bus.hasMisha = true;
       state.bus.hasDasha = true;
       state.bus.dashaWaiting = false;
-      setSpeech("Едем на трамвай обратно в родное Пермь! ", 3.8, "dasha", "love");
+      setSpeech("Едем на трамвае обратно в родную Пермь! ", 3.8, "dasha", "love");
     }
   }
 
@@ -7298,7 +7309,7 @@
       if (state.story.flowers.length >= 3) {
         const giveBouquet = () => playDialogueSeq([
           { who: "misha", text: "Этот букетик — тебе, Даш", expr: "love" },
-          { who: "dasha", text: "Миш, они такие нежные… спасибо!", expr: "love" },
+          { who: "dasha", text: "Денис, они такие нежные… спасибо!", expr: "love" },
         ], () => {
           advanceChronologyHint(true);
           renderTrailChaptersUI(true);
@@ -9640,7 +9651,7 @@
     else if (sp.kind==="world_pose_stand" && state.worldPose) {
       x=state.worldPose.x ?? x; y=state.worldPose.y ?? y; dy=62;
     }
-    const label=focusedName(sp), touch=touchControls();
+    const label=authoredText(focusedName(sp)), touch=touchControls();
     const box=Number.isFinite(x) && Number.isFinite(y) && CrispText.focus(x,y-dy,(touch || sp.id==="zv_flight" ? "" : "[E] ")+label);
     if (!box || touch || !focusButton) { hideFocusButton(); return; }
     // The existing keyboard/mouse button is just the hit area of the painted
@@ -9655,6 +9666,7 @@
   }
 
   function setActionLabel(el,txt) {
+    txt = authoredText(txt);
     if(el && el.textContent!==txt) el.textContent=txt;
   }
 
@@ -12234,7 +12246,7 @@
       state.mapSparks.push({ x: state.player.x, y: state.player.y - 24, vx: Math.cos(ang) * 120, vy: Math.sin(ang) * 90 - 50, col: k % 2 ? "#ff4d6d" : "#ffe066", life: 0.9, heart: k % 3 === 0 });
     }
     updateQuestPill();
-    setSpeech("соперник разбежались! Пойдём греться в наш дом. " + (touchControls() ? "У двери нажми кнопку справа." : "Нажми E у двери."), 5.0, "misha", "love");
+    setSpeech("Соперники разбежались! Пойдём греться в наш дом. " + (touchControls() ? "У двери нажми кнопку справа." : "Нажми E у двери."), 5.0, "misha", "love");
   }
 
   function startPorchMakeoutScene() {
@@ -12867,7 +12879,7 @@
             CrispText.tag(
               it.x,
               Math.max(24, it.y - 26 + bobY),
-              completed ? `${tagLabel} +` : tagLabel,
+              completed ? `${authoredText(tagLabel)} +` : tagLabel,
               completed ? "#3fb555" : "#ff8547",
               completed ? "#e4ffe8" : "#fff8ea",
               "rgba(24, 18, 22, 0.90)"
@@ -15184,7 +15196,7 @@
       (window.navigator && window.navigator.standalone === true)
       || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
     );
-    if (isStandalone || (studio && window.parent !== window)) {
+    if (isStandalone || studio) {
       gate.classList.add("hidden");
       document.body.classList.remove("ios-install-required");
       return false;
@@ -15352,7 +15364,7 @@
       if (tries === 1 && !document.querySelector("script[data-epilogue-retry]")) {
         const existingTag = document.querySelector('script[src^="epilogue.js"]');
         const s = document.createElement("script");
-        s.src = (existingTag && existingTag.getAttribute("src")) || ("epilogue.js?v=10&build=" + encodeURIComponent(window.__DD_APP_VERSION || window.__MD_APP_VERSION || "13"));
+        s.src = (existingTag && existingTag.getAttribute("src")) || ("epilogue.js?v=10&build=" + encodeURIComponent(window.__DD_APP_VERSION || window.__MD_APP_VERSION || "14"));
         s.async = true;
         s.dataset.epilogueRetry = "1";
         document.head.appendChild(s);
@@ -16887,11 +16899,7 @@
 
       // Support direct initial URL field open if opened standalone (?preview=admin&field=...)
       if (q.has("field") && !q.has("embed")) {
-        const initDoc = { version: 1, values: {} };
-        try {
-          const raw = window.localStorage.getItem(window.MDContent.draftKey);
-          if (raw) Object.assign(initDoc, JSON.parse(raw));
-        } catch {}
+        const initDoc = window.MDContent.current();
         window.__mdStudioSync({ doc: initDoc, fieldId: q.get("field"), mode: "after", forceContext: true, localMedia: {} });
       }
     }

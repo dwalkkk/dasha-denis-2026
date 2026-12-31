@@ -25,13 +25,17 @@
 
   function validMediaPath(v, kind = "media", optional = false) {
     if (v === "" && optional) return true;
-    if (typeof v !== "string" || v.length > 360) return false;
-    if (!/^media\/(?:photos|thumbs|videos|audio)\//.test(v)) return false;
-    if (/[\\%?#:<>"'\u0000-\u001f\u007f]/.test(v)) return false;
-    if (v.split("/").some((s) => !s || s === "." || s === ".." || s.trim() !== s)) return false;
-    if (kind === "photo" || kind === "image") return extImg.test(v);
-    if (kind === "video") return extVid.test(v);
-    return extImg.test(v) || extVid.test(v);
+    if (typeof v !== "string" || v.length > 520) return false;
+    const isBlob = /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[^\s"'<>\\]+$/i.test(v);
+    if (!isBlob) {
+      if (!/^media\/(?:photos|thumbs|videos|audio)\//.test(v)) return false;
+      if (/[\\%?#:<>"'\u0000-\u001f\u007f]/.test(v)) return false;
+      if (v.split("/").some((s) => !s || s === "." || s === ".." || s.trim() !== s)) return false;
+    }
+    const clean = v.split("?")[0];
+    if (kind === "photo" || kind === "image") return extImg.test(clean);
+    if (kind === "video") return extVid.test(clean);
+    return extImg.test(clean) || extVid.test(clean);
   }
 
   function add(id, group, label, value, max, setter, details = {}) {

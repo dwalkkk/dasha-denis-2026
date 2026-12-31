@@ -1,212 +1,1031 @@
 (async () => {
   "use strict";
-  const $ = id => document.getElementById(id);
-  const api = window.MDContent, rows = api.catalog();
-  const groups = {
-    letter:"Письмо", dialog:"Реплики героев", npc:"Жители и Твикс", vk:"Переписка ВК",
-    sign:"Надписи на карте", quest:"Задания", month:"Календарь", memory:"Фото и видео",
-    games:"Мини-игры", end:"Эпилог", title:"Заставка и имена", menu:"Меню и кнопки", changed:"Мои правки"
-  };
-  const names = {apartment:"Квартира",zvezda_stadium:"Стадион",magnit:"Магнит",bakery_chudo:"Пекарня",
-    arena_pc:"Арена",dance_10studio:"10studio",tsum_ddx:"DDX"};
-  function warn(text) {
-    $("alert").textContent=text;
-    $("alert").hidden=!text;
+  const $ = (id) => document.getElementById(id);
+  const api = window.MDContent;
+  const rows = api.catalog();
+  const sourceMonths = api.sourceMonths ? api.sourceMonths() : window.LOVE_DATA.months;
+  const monthsById = new Map(sourceMonths.map((m) => [m.id, m]));
+  const baseMemoryById = new Map();
+  for (const m of sourceMonths) {
+    for (const mem of m.memories) baseMemoryById.set(mem.id, { month: m, mem });
   }
-  let published, draft, group="letter", current, invalid=false, stored=true;
-  const base = row => published.values[row.id] ?? row.value;
-  const value = row => draft.values[row.id] ?? base(row);
-  const dirty = row => Object.hasOwn(draft.values,row.id);
-  const label = row => [row.chapter,names[row.interior],row.label].filter(Boolean).join(" · ");
-  const norm = s => s.toLowerCase().replaceAll("ё","е");
+
+  const groups = {
+    letter: "Письмо",
+    memory: "Фото и видео",
+    dialog: "Реплики героев",
+    npc: "Жители и Твикс",
+    vk: "Переписка ВК",
+    sign: "Надписи на карте",
+    quest: "Задания",
+    month: "Календарь",
+    games: "Мини-игры",
+    end: "Эпилог",
+    title: "Заставка и имена",
+    menu: "Меню и кнопки",
+    changed: "Мои правки",
+  };
+  const names = {
+    apartment: "Квартира",
+    zvezda_stadium: "Стадион",
+    magnit: "Магнит",
+    bakery_chudo: "Пекарня",
+    arena_pc: "Арена",
+    dance_10studio: "10studio",
+    tsum_ddx: "DDX",
+  };
+
+  const MAX_UPLOAD_BYTES = 4.1 * 1024 * 1024;
+  const pendingBlobs = new Map(); // path -> { file: Blob, url: string, name: string }
+
+  let published, draft, group = "letter", current = null, currentCustom = null, addingMedia = false;
+  let invalid = false, stored = true, publishingNow = false, toastTimer = null;
+
+  function warn(text) {
+    $("alert").textContent = text;
+    $("alert").hidden = !text;
+  }
+
+  function showToast(text, linkHref = "", linkLabel = "") {
+    const t = $("toast");
+    t.replaceChildren(document.createTextNode(text));
+    if (linkHref) {
+      const a = document.createElement("a");
+      a.href = linkHref;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = linkLabel || "Открыть сайт ↗";
+      t.append(a);
+    }
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
+  }
+
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const cp = (x) => JSON.parse(JSON.stringify(x));
+  const norm = (s) => String(s || "").toLowerCase().replaceAll("ё", "е");
+
+  const baseVal = (id, fallback) => (Object.hasOwn(published.values, id) ? published.values[id] : fallback);
+  const curVal = (id, fallback) => (Object.hasOwn(draft.values, id) ? draft.values[id] : baseVal(id, fallback));
+  const setDraftVal = (id, v, fallback) => {
+    const b = baseVal(id, fallback);
+    if (eq(v, b)) delete draft.values[id];
+    else draft.values[id] = cp(v);
+  };
+
+  // Text rows: skip memory.*.badge from standalone list (edited inside unified memory card!)
+  const primaryRows = rows.filter((r) => !(r.group === "memory" && r.id.endsWith(".badge")));
+  const rowBase = (r) => baseVal(r.id, r.value);
+  const rowValue = (r) => curVal(r.id, r.value);
+
+  function memoryProps(memId) {
+    const info = baseMemoryById.get(memId);
+    if (!info) return null;
+    const m = info.mem;
+    return {
+      enabled: curVal(`memory.${memId}.enabled`, true),
+      day: curVal(`memory.${memId}.day`, m.day),
+      type: curVal(`memory.${memId}.type`, m.type),
+      src: curVal(`memory.${memId}.src`, m.src),
+      thumb: curVal(`memory.${memId}.thumb`, m.thumb || ""),
+      caption: curVal(`memory.${memId}.caption`, m.caption || ""),
+      badge: curVal(`memory.${memId}.badge`, m.badge || ""),
+      badgeColor: curVal(`memory.${memId}.badgeColor`, m.badgeColor || "pink"),
+    };
+  }
+
+  function memoryDirty(memId) {
+    return ["enabled", "day", "type", "src", "thumb", "caption", "badge", "badgeColor"].some((k) =>
+      Object.hasOwn(draft.values, `memory.${memId}.${k}`)
+    );
+  }
+
+  function monthAdditions(monthId, source = "current") {
+    const id = `month.${monthId}.additions`;
+    const base = baseVal(id, []);
+    if (source === "base") return Array.isArray(base) ? base : [];
+    const cur = curVal(id, []);
+    return Array.isArray(cur) ? cur : [];
+  }
+
+  function setMonthAdditions(monthId, list) {
+    setDraftVal(`month.${monthId}.additions`, list, []);
+  }
+
+  function dirtyRow(r) {
+    if (r.group === "memory" && r.memoryId) return memoryDirty(r.memoryId);
+    return Object.hasOwn(draft.values, r.id);
+  }
+
+  function countChanges() {
+    const touched = new Set();
+    for (const k of Object.keys(draft.values)) {
+      const m = /^memory\.([^.]+)\./.exec(k);
+      if (m) touched.add("mem:" + m[1]);
+      else touched.add(k);
+    }
+    return touched.size;
+  }
+
+  const label = (row) => {
+    if (row.group === "memory" && row.memoryId) {
+      const p = memoryProps(row.memoryId);
+      return `${row.chapter} · ${p ? p.day : row.day} число`;
+    }
+    return [row.chapter, names[row.interior], row.label].filter(Boolean).join(" · ");
+  };
+
+  function safeFilename(rawName, forceExt) {
+    const clean = String(rawName || "media")
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    const dot = clean.lastIndexOf(".");
+    const stem = (dot > 0 ? clean.slice(0, dot) : clean || "media").slice(0, 40);
+    const ext = (forceExt || (dot > 0 ? clean.slice(dot + 1) : "jpg")).toLowerCase();
+    const stamp = Date.now().toString(36).slice(-5);
+    return `${stem}_${stamp}.${ext}`;
+  }
+
+  async function compressImageIfNeeded(file) {
+    if (!file.type.startsWith("image/") || file.type === "image/gif") return { blob: file, ext: (file.name.split(".").pop() || "jpg").toLowerCase() };
+    const bmp = await createImageBitmap(file);
+    try {
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size <= 900 * 1024) {
+        return { blob: file, ext: (file.name.split(".").pop() || "jpg").toLowerCase() };
+      }
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      cv.getContext("2d").drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.86));
+      return { blob: blob || file, ext: "jpg" };
+    } finally {
+      bmp.close?.();
+    }
+  }
+
+  function captureVideoThumb(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.src = url;
+      const finish = (blob) => {
+        URL.revokeObjectURL(url);
+        resolve(blob);
+      };
+      v.onloadeddata = () => {
+        v.currentTime = Math.min(0.2, v.duration || 0);
+      };
+      v.onseeked = () => {
+        try {
+          const maxDim = 720;
+          const scale = Math.min(1, maxDim / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+          const cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round((v.videoWidth || 480) * scale));
+          cv.height = Math.max(1, Math.round((v.videoHeight || 480) * scale));
+          cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
+          cv.toBlob((b) => finish(b), "image/jpeg", 0.82);
+        } catch {
+          finish(null);
+        }
+      };
+      v.onerror = () => finish(null);
+      setTimeout(() => finish(null), 4000);
+    });
+  }
+
+  async function prepareChosenFile(file) {
+    const isVideo = file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+    if (isVideo) {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        throw Error("Видео больше 4 МБ — пожалуйста, обрежьте или сожмите видео до 4 МБ.");
+      }
+      const ext = (file.name.split(".").pop() || "mp4").toLowerCase();
+      const srcPath = "media/videos/" + safeFilename(file.name, ext);
+      const srcUrl = URL.createObjectURL(file);
+      pendingBlobs.set(srcPath, { file, url: srcUrl, name: file.name });
+
+      let thumbPath = "";
+      let thumbUrl = "";
+      const thumbBlob = await captureVideoThumb(file);
+      if (thumbBlob) {
+        thumbPath = "media/thumbs/" + safeFilename(file.name, "jpg");
+        thumbUrl = URL.createObjectURL(thumbBlob);
+        pendingBlobs.set(thumbPath, { file: thumbBlob, url: thumbUrl, name: "thumb.jpg" });
+      }
+      return { type: "video", src: srcPath, thumb: thumbPath, previewUrl: srcUrl, thumbUrl };
+    }
+    const { blob, ext } = await compressImageIfNeeded(file);
+    if (blob.size > MAX_UPLOAD_BYTES) {
+      throw Error("Фото слишком большое даже после сжатия (макс 4 МБ).");
+    }
+    const srcPath = "media/photos/" + safeFilename(file.name, ext);
+    const previewUrl = URL.createObjectURL(blob);
+    pendingBlobs.set(srcPath, { file: blob, url: previewUrl, name: file.name });
+    return { type: "photo", src: srcPath, thumb: srcPath, previewUrl, thumbUrl: previewUrl };
+  }
+
+  function resolveMediaUrl(relPath) {
+    if (!relPath) return "";
+    const pending = pendingBlobs.get(relPath);
+    if (pending) return pending.url;
+    return new URL(relPath, api.baseURL).href;
+  }
+
   try {
-    published=await api.loadPublished();
-  } catch(e) {
-    warn("Не удалось получить тексты игры. Обновите страницу. "+e.message);
+    published = await api.loadPublished();
+  } catch (e) {
+    warn("Не удалось получить данные игры. Обновите страницу. " + e.message);
     return;
   }
   try {
-    draft=api.readDraft();
-    $("local").checked=localStorage.getItem(api.localKey)==="1";
-  } catch(e) {
-    draft=api.blank();
-    warn("Не удалось прочитать черновик. "+e.message);
+    draft = api.readDraft();
+    $("local").checked = localStorage.getItem(api.localKey) === "1";
+  } catch (e) {
+    draft = api.blank();
+    warn("Не удалось прочитать черновик. " + e.message);
   }
-  // A published draft should not reappear after a later update to the same fields.
-  const before=Object.keys(draft.values).length;
-  for(const row of rows) if(draft.values[row.id]===base(row)) delete draft.values[row.id];
-  if(Object.keys(draft.values).length!==before) save();
+
+  // Prune redundant draft keys equal to published baseline
+  const beforeLen = Object.keys(draft.values).length;
+  for (const [k, v] of Object.entries(draft.values)) {
+    const r = rows.find((x) => x.id === k);
+    const fallback = r ? r.value : k.endsWith(".enabled") ? true : k.endsWith(".additions") ? [] : undefined;
+    if (eq(v, baseVal(k, fallback))) delete draft.values[k];
+  }
+  if (Object.keys(draft.values).length !== beforeLen) save();
+
   function status() {
-    const n=Object.keys(draft.values).length;
-    $("state").textContent=!stored?"Не сохранено":n?"Сохранено в браузере":"Без изменений";
-    $("reset").disabled=!invalid && (!current || !dirty(current));
-    $("discard").disabled=!n;
-    $("count-changed").textContent=n;
-    $("preview").disabled=invalid||!stored;
-    $("manage").disabled=invalid;
-    $("local").disabled=invalid||!stored;
+    const n = countChanges();
+    if (publishingNow) {
+      $("state").textContent = "Публикую в сеть…";
+    } else {
+      $("state").textContent = !stored ? "Не сохранено" : n ? "Сохранено в браузере" : "Без изменений";
+    }
+    $("reset").disabled = !invalid && (!current || !dirtyRow(current)) && !currentCustom;
+    $("discard").disabled = !n || publishingNow;
+    const chEl = $("count-changed");
+    if (chEl) chEl.textContent = String(n);
+    const memEl = $("count-memory");
+    if (memEl) {
+      const addedCount = sourceMonths.reduce((s, m) => s + monthAdditions(m.id).length, 0);
+      memEl.textContent = String(baseMemoryById.size + addedCount);
+    }
+    $("preview").disabled = invalid || !stored;
+    $("manage").disabled = invalid || publishingNow;
+    $("local").disabled = invalid || !stored;
+    const pubBtn = $("publishNow");
+    const pubLbl = $("publishLabel");
+    if (pubBtn) pubBtn.disabled = invalid || publishingNow;
+    if (pubLbl) {
+      pubLbl.textContent = publishingNow
+        ? "Публикую…"
+        : n > 0
+          ? `Опубликовать в сеть (${n})`
+          : "Опубликовать в сеть";
+    }
   }
+
   function save() {
     try {
-      localStorage.setItem(api.draftKey,JSON.stringify(draft));
-      stored=true;
+      localStorage.setItem(api.draftKey, JSON.stringify(draft));
+      stored = true;
     } catch {
-      stored=false;
+      stored = false;
       warn("Хранилище браузера недоступно. Скачайте JSON, чтобы сохранить правки.");
     }
     status();
   }
+
+  function collectReferencedUploads(combinedDoc) {
+    const refs = new Set();
+    for (const v of Object.values(combinedDoc.values || {})) {
+      if (typeof v === "string" && v.startsWith("media/")) refs.add(v);
+      else if (Array.isArray(v)) {
+        for (const item of v) {
+          if (item?.src) refs.add(item.src);
+          if (item?.thumb) refs.add(item.thumb);
+        }
+      }
+    }
+    const list = [];
+    for (const [path, entry] of pendingBlobs.entries()) {
+      if (refs.has(path) && entry.file) list.push({ path, ...entry });
+    }
+    return list;
+  }
+
+  async function publishOneClick() {
+    if (publishingNow || invalid) return;
+    if (!api.publisherApi) {
+      $("manage").click();
+      return;
+    }
+    publishingNow = true;
+    warn("");
+    status();
+    try {
+      let latest = published;
+      try {
+        latest = await api.loadPublished();
+      } catch {}
+      const combined = api.validate(api.combine(latest, draft));
+      const uploads = collectReferencedUploads(combined);
+      const uploadedBlobs = [];
+
+      for (let i = 0; i < uploads.length; i++) {
+        const u = uploads[i];
+        $("state").textContent = `Загружаю медиа ${i + 1} из ${uploads.length}…`;
+        const upUrl = `${api.publisherApi}/api/upload-blob?project=${encodeURIComponent(api.projectId)}&path=${encodeURIComponent(u.path)}`;
+        const upRes = await fetch(upUrl, {
+          method: "POST",
+          body: u.file,
+        });
+        const upJson = await upRes.json().catch(() => ({}));
+        if (!upRes.ok || !upJson.ok) {
+          throw Error(upJson.error || `Не удалось загрузить файл ${u.name}`);
+        }
+        uploadedBlobs.push({ path: upJson.path, sha: upJson.sha });
+      }
+
+      $("state").textContent = "Сохраняю на сайт…";
+      const pubUrl = `${api.publisherApi}/api/publish?project=${encodeURIComponent(api.projectId)}`;
+      const res = await fetch(pubUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ overrides: combined, blobs: uploadedBlobs }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) {
+        throw Error(out.error || `Ошибка сервера (HTTP ${res.status})`);
+      }
+
+      for (const u of uploads) {
+        const e = pendingBlobs.get(u.path);
+        if (e) e.file = null; // keep preview url until page reload
+      }
+      published = combined;
+      draft = api.blank();
+      save();
+      render(true);
+      if ($("publish").open) $("publish").close();
+      showToast(
+        "Опубликовано в сеть! Изменения уже работают.",
+        (out.liveUrl || "../") + "?v=" + Date.now(),
+        "Открыть сайт ↗"
+      );
+    } catch (err) {
+      warn("Не удалось опубликовать в сеть: " + String(err?.message || err));
+    } finally {
+      publishingNow = false;
+      status();
+    }
+  }
+
+  function showAddMediaForm() {
+    if (invalid) { $("text").focus(); return; }
+    addingMedia = true;
+    current = null;
+    currentCustom = null;
+    $("empty").hidden = true;
+    $("editor").hidden = true;
+    $("addMediaCard").hidden = false;
+    $("newMonth").value = $("chapter").value || sourceMonths[0].id;
+    $("newDay").value = "15";
+    $("newCaption").value = "";
+    $("newBadge").value = "";
+    $("newBadgeColor").value = "pink";
+    $("newFileInput").value = "";
+    $("newFileLabel").textContent = "Выбрать фото или видео с устройства";
+    $("newMediaPreview").hidden = true;
+    $("newMediaPreview").replaceChildren();
+    $("saveNewMedia").dataset.prepared = "";
+    for (const node of $("results").children) node.setAttribute("aria-current", "false");
+    document.body.classList.add("editing");
+    document.querySelector("article").scrollTop = 0;
+  }
+
+  function renderMediaStage(type, src, thumb) {
+    const img = $("photo");
+    const vid = $("videoPreview");
+    if (type === "video") {
+      img.hidden = true;
+      vid.hidden = false;
+      vid.src = resolveMediaUrl(src);
+      vid.poster = thumb ? resolveMediaUrl(thumb) : "";
+    } else {
+      vid.hidden = true;
+      vid.removeAttribute("src");
+      img.hidden = false;
+      img.src = resolveMediaUrl(src);
+    }
+  }
+
+  function chooseCustomMemory(monthId, customId) {
+    if (invalid) { $("text").focus(); return; }
+    const list = monthAdditions(monthId);
+    const item = list.find((x) => x.id === customId);
+    if (!item) return;
+    addingMedia = false;
+    current = null;
+    currentCustom = { monthId, id: customId };
+    $("addMediaCard").hidden = true;
+    $("empty").hidden = true;
+    $("editor").hidden = false;
+    $("mediaPanel").hidden = false;
+    $("mediaDeletedNote").hidden = true;
+    $("original").hidden = true;
+
+    const month = monthsById.get(monthId);
+    $("section").textContent = `ФОТО И ВИДЕО · ${month?.name || monthId} · НОВОЕ`;
+    $("field").textContent = `${month?.name || ""} · ${item.day} число`;
+    $("textLabel").textContent = "Подпись к фото / видео";
+    $("text").rows = 4;
+    $("text").value = item.caption || "";
+    $("memDay").value = String(item.day || 1);
+    $("memBadge").value = item.badge || "";
+    renderMediaStage(item.type, item.src, item.thumb);
+
+    const delBtn = $("toggleDeleteBtn");
+    delBtn.textContent = "Удалить это фото";
+    delBtn.className = "danger-btn";
+
+    for (const node of $("results").children) {
+      node.setAttribute("aria-current", String(node.dataset.key === `custom:${monthId}:${customId}`));
+    }
+    paint();
+    status();
+  }
+
   function choose(id) {
-    if(invalid) { $("text").focus(); return; }
-    current=rows.find(r=>r.id===id);
-    $("empty").hidden=!!current;
-    $("editor").hidden=!current;
-    for(const node of $("results").children) node.setAttribute("aria-current",String(node.dataset.key===id));
-    if(!current)return;
-    const r=current;
-    $("section").textContent=groups[r.group];
-    $("field").textContent=label(r);
-    $("previous").textContent=base(r);
-    $("original").open=false;
-    $("text").value=value(r);
-    $("text").rows=r.id==="meta.finaleLetter"?12:r.max<=80?2:5;
-    $("photo").hidden=!r.image;
-    if(r.image) $("photo").src=new URL(r.image,api.baseURL);
-    $("preview").textContent=r.id.startsWith("copy.") || r.group==="vk"?"Открыть черновик ↗":"Посмотреть в игре ↗";
-    paint(); status();
+    if (invalid) { $("text").focus(); return; }
+    addingMedia = false;
+    currentCustom = null;
+    $("addMediaCard").hidden = true;
+    current = primaryRows.find((r) => r.id === id) || null;
+    $("empty").hidden = !!current;
+    $("editor").hidden = !current;
+    for (const node of $("results").children) node.setAttribute("aria-current", String(node.dataset.key === id));
+    if (!current) return;
+
+    const r = current;
+    const isMem = r.group === "memory" && Boolean(r.memoryId);
+    $("mediaPanel").hidden = !isMem;
+    $("original").hidden = false;
+    $("section").textContent = groups[r.group];
+    $("field").textContent = label(r);
+    $("previous").textContent = rowBase(r);
+    $("original").open = false;
+    $("textLabel").textContent = isMem ? "Подпись к фото / видео" : "Текст в игре";
+    $("text").value = rowValue(r);
+    $("text").rows = r.id === "meta.finaleLetter" ? 12 : r.max <= 80 ? 2 : isMem ? 4 : 5;
+
+    if (isMem) {
+      const p = memoryProps(r.memoryId);
+      renderMediaStage(p.type, p.src, p.thumb);
+      $("memDay").value = String(p.day);
+      $("memBadge").value = p.badge || "";
+      const isDeleted = p.enabled === false;
+      $("mediaDeletedNote").hidden = !isDeleted;
+      const delBtn = $("toggleDeleteBtn");
+      delBtn.textContent = isDeleted ? "Вернуть в календарь" : "Удалить из календаря";
+      delBtn.className = isDeleted ? "restore-btn" : "danger-btn";
+    }
+
+    $("preview").textContent = r.id.startsWith("copy.") || r.group === "vk" ? "Открыть черновик ↗" : "Посмотреть в игре ↗";
+    paint();
+    status();
   }
+
   function paint() {
-    const text=$("text").value;
-    $("limit").textContent=text.length+" / "+current.max;
-    $("sample").className=current.group;
-    $("by").textContent=current.group==="letter"&&current.id==="meta.finaleLetter"
-      ? value(rows.find(r=>r.id==="meta.finaleTitle")) : ["dialog","npc"].includes(current.group)?current.label:"";
-    $("render").textContent=text;
-    $("text").setAttribute("aria-invalid",String(invalid));
+    const text = $("text").value;
+    const max = current ? current.max : 1200;
+    $("limit").textContent = text.length + " / " + max;
+    const grp = current ? current.group : "memory";
+    $("sample").className = grp;
+    $("by").textContent =
+      grp === "letter" && current?.id === "meta.finaleLetter"
+        ? rowValue(primaryRows.find((r) => r.id === "meta.finaleTitle"))
+        : ["dialog", "npc"].includes(grp)
+          ? current.label
+          : "";
+    $("render").textContent = text;
+    $("text").setAttribute("aria-invalid", String(invalid));
   }
-  function render(keep=false) {
-    const query=norm($("search").value.trim());
-    const month=$("chapter").value;
-    const hits=rows.filter(r=>query
-      ? norm([groups[r.group],label(r),base(r),value(r)].join(" ")).includes(query)
-      : group==="changed"?dirty(r):r.group===group && (!month || month===r.monthId));
-    $("chapter").hidden=!!query || !["memory","month"].includes(group);
-    $("listname").textContent=query?"Найдено · "+hits.length:groups[group];
-    for (const btn of $("categories").children) btn.setAttribute("aria-pressed",String(!query && btn.dataset.group===group));
+
+  function render(keep = false) {
+    const query = norm($("search").value.trim());
+    const month = $("chapter").value;
+    const inMemoryMode = !query && group === "memory";
+
+    $("chapter").hidden = !!query || !["memory", "month"].includes(group);
+    $("addMediaBtn").hidden = !inMemoryMode;
+
+    const hits = primaryRows.filter((r) =>
+      query
+        ? norm([groups[r.group], label(r), rowBase(r), rowValue(r)].join(" ")).includes(query)
+        : group === "changed"
+          ? dirtyRow(r)
+          : r.group === group && (!month || month === r.monthId)
+    );
+
+    // Include newly added custom memories in "memory" or "changed" or search!
+    const customHits = [];
+    if (query || group === "memory" || group === "changed") {
+      for (const m of sourceMonths) {
+        if (month && month !== m.id && !query) continue;
+        const baseList = monthAdditions(m.id, "base");
+        const curList = monthAdditions(m.id, "current");
+        for (const item of curList) {
+          const isNewOrEdited = !eq(item, baseList.find((x) => x.id === item.id));
+          if (group === "changed" && !query && !isNewOrEdited) continue;
+          if (query && !norm(`${m.name} ${item.day} ${item.caption} ${item.badge}`).includes(query)) continue;
+          customHits.push({ month: m, item, dirty: isNewOrEdited });
+        }
+      }
+    }
+
+    const totalHits = hits.length + customHits.length;
+    $("listname").textContent = query ? "Найдено · " + totalHits : groups[group];
+    for (const btn of $("categories").children) btn.setAttribute("aria-pressed", String(!query && btn.dataset.group === group));
     $("results").replaceChildren();
-    for(const r of hits) {
-      const btn=document.createElement("button");
-      btn.dataset.key=r.id;
-      const title=document.createElement("strong"), body=document.createElement("span");
-      title.textContent=label(r); body.textContent=value(r);
-      btn.classList.toggle("changed",dirty(r));
-      btn.append(title,body);
-      btn.onclick=()=>{
-        choose(r.id);
-        if(!invalid) {document.body.classList.add("editing");document.querySelector("article").scrollTop=0;window.scrollTo(0,0);}
+
+    // Render custom added memories first in memory view so user sees their new photo right away!
+    for (const ch of customHits) {
+      const btn = document.createElement("button");
+      const key = `custom:${ch.month.id}:${ch.item.id}`;
+      btn.dataset.key = key;
+      btn.className = "has-thumb" + (ch.dirty ? " changed" : "");
+      const img = document.createElement("img");
+      img.className = "r-thumb";
+      img.alt = "";
+      img.loading = "lazy";
+      img.src = resolveMediaUrl(ch.item.thumb || ch.item.src);
+      const top = document.createElement("div");
+      top.className = "r-meta";
+      const title = document.createElement("strong");
+      title.textContent = `${ch.month.name} · ${ch.item.day} число`;
+      const pill = document.createElement("span");
+      pill.className = "pill pill-new";
+      pill.textContent = "Новое";
+      top.append(title, pill);
+      const body = document.createElement("span");
+      body.textContent = ch.item.caption || (ch.item.type === "video" ? "Новое видео" : "Новое фото");
+      btn.append(img, top, body);
+      btn.onclick = () => {
+        chooseCustomMemory(ch.month.id, ch.item.id);
+        if (!invalid) { document.body.classList.add("editing"); document.querySelector("article").scrollTop = 0; window.scrollTo(0, 0); }
       };
       $("results").append(btn);
     }
-    if(!hits.length) $("results").textContent=group==="changed"&&!query?"Здесь появятся изменённые тексты.":"Совпадений нет";
-    choose(keep&&hits.includes(current)?current.id:hits[0]?.id);
+
+    for (const r of hits) {
+      const btn = document.createElement("button");
+      btn.dataset.key = r.id;
+      const isMem = r.group === "memory" && Boolean(r.memoryId);
+      if (isMem) {
+        const p = memoryProps(r.memoryId);
+        const isDel = p.enabled === false;
+        btn.className = "has-thumb" + (dirtyRow(r) ? " changed" : "") + (isDel ? " is-deleted" : "");
+        const img = document.createElement("img");
+        img.className = "r-thumb";
+        img.alt = "";
+        img.loading = "lazy";
+        img.src = resolveMediaUrl(p.thumb || p.src);
+        const top = document.createElement("div");
+        top.className = "r-meta";
+        const title = document.createElement("strong");
+        title.textContent = `${r.chapter} · ${p.day} число`;
+        top.append(title);
+        if (isDel) {
+          const pill = document.createElement("span");
+          pill.className = "pill pill-del";
+          pill.textContent = "Удалено";
+          top.append(pill);
+        }
+        const body = document.createElement("span");
+        body.textContent = p.caption || "Без подписи";
+        btn.append(img, top, body);
+      } else {
+        const title = document.createElement("strong");
+        const body = document.createElement("span");
+        title.textContent = label(r);
+        body.textContent = rowValue(r);
+        btn.classList.toggle("changed", dirtyRow(r));
+        btn.append(title, body);
+      }
+      btn.onclick = () => {
+        choose(r.id);
+        if (!invalid) { document.body.classList.add("editing"); document.querySelector("article").scrollTop = 0; window.scrollTo(0, 0); }
+      };
+      $("results").append(btn);
+    }
+
+    if (!totalHits) {
+      $("results").textContent = group === "changed" && !query ? "Здесь появятся изменённые записи." : "Совпадений нет";
+    }
+
+    if (addingMedia) return;
+    if (keep && currentCustom && customHits.some((x) => x.month.id === currentCustom.monthId && x.item.id === currentCustom.id)) {
+      chooseCustomMemory(currentCustom.monthId, currentCustom.id);
+    } else if (keep && current && hits.includes(current)) {
+      choose(current.id);
+    } else if (hits[0]) {
+      choose(hits[0].id);
+    } else if (customHits[0]) {
+      chooseCustomMemory(customHits[0].month.id, customHits[0].item.id);
+    } else {
+      choose(null);
+    }
   }
-  for(const [key,name] of Object.entries(groups)) {
-    const btn=document.createElement("button"), count=document.createElement("span");
-    btn.dataset.group=key;
-    btn.textContent=name;
-    count.id="count-"+key;
-    count.textContent=rows.filter(r=>r.group===key).length;
+
+  // Build sidebar categories
+  for (const [key, name] of Object.entries(groups)) {
+    const btn = document.createElement("button");
+    const count = document.createElement("span");
+    btn.dataset.group = key;
+    btn.textContent = name;
+    count.id = "count-" + key;
+    count.textContent = String(primaryRows.filter((r) => r.group === key).length);
     btn.append(count);
-    btn.onclick=()=>{
-      if(invalid) return $("text").focus();
-      group=key; $("search").value=""; $("chapter").value="";
-      render(); $("results").scrollTop=0;
+    btn.onclick = () => {
+      if (invalid) return $("text").focus();
+      addingMedia = false;
+      group = key;
+      $("search").value = "";
+      $("chapter").value = "";
+      render();
+      $("results").scrollTop = 0;
     };
     $("categories").append(btn);
   }
-  $("chapter").add(new Option("Все месяцы",""));
-  for (const m of window.LOVE_DATA.months) $("chapter").add(new Option(m.name,m.id));
-  $("chapter").onchange=$("search").oninput=()=>{if(!invalid)render()};
-  $("back").onclick=()=>{if(!invalid){document.body.classList.remove("editing");render(true)}};
-  $("text").oninput=()=>{
-    const r=current, v=$("text").value;
-    try {
-      api.validate({version:1,values:{[r.id]:v}});
-      invalid=false; warn("");
-      if(v===base(r)) delete draft.values[r.id];
-      else draft.values[r.id]=v;
-      save();
-      const btn=$("results").querySelector('[aria-current="true"]');
-      if(btn) {
-        btn.lastChild.textContent=v;
-        btn.classList.toggle("changed",dirty(r));
+
+  $("chapter").add(new Option("Все месяцы", ""));
+  for (const m of sourceMonths) {
+    $("chapter").add(new Option(m.name, m.id));
+    $("newMonth").add(new Option(m.name, m.id));
+  }
+  $("chapter").onchange = $("search").oninput = () => { if (!invalid) { addingMedia = false; render(); } };
+  $("back").onclick = () => { if (!invalid) { addingMedia = false; document.body.classList.remove("editing"); render(true); } };
+
+  // Text / caption input handler
+  $("text").oninput = () => {
+    const v = $("text").value;
+    if (currentCustom) {
+      const list = cp(monthAdditions(currentCustom.monthId));
+      const idx = list.findIndex((x) => x.id === currentCustom.id);
+      if (idx < 0) return;
+      list[idx].caption = v;
+      try {
+        api.validate({ version: 1, values: { [`month.${currentCustom.monthId}.additions`]: list } });
+        invalid = false;
+        warn("");
+        setMonthAdditions(currentCustom.monthId, list);
+        save();
+        const btn = $("results").querySelector('[aria-current="true"]');
+        if (btn) btn.lastChild.textContent = v || "Новое фото";
+      } catch (e) {
+        invalid = true;
+        warn(e.message);
+        status();
+        $("state").textContent = "Исправьте текст";
       }
-    } catch(e) {
-      invalid=true; warn(e.message); status();
-      $("state").textContent="Исправьте текст";
+      paint();
+      return;
     }
-    $("search").disabled=$("chapter").disabled=invalid;
+    const r = current;
+    if (!r) return;
+    try {
+      api.validate({ version: 1, values: { [r.id]: v } });
+      invalid = false;
+      warn("");
+      setDraftVal(r.id, v, r.value);
+      save();
+      const btn = $("results").querySelector('[aria-current="true"]');
+      if (btn) {
+        btn.lastChild.textContent = v;
+        btn.classList.toggle("changed", dirtyRow(r));
+      }
+    } catch (e) {
+      invalid = true;
+      warn(e.message);
+      status();
+      $("state").textContent = "Исправьте текст";
+    }
+    $("search").disabled = $("chapter").disabled = invalid;
     paint();
   };
-  $("reset").onclick=()=>{
-    $("text").value=base(current);
-    $("text").oninput();
-    if(group==="changed")render(true);
+
+  // Memory day / badge / delete / replace handlers
+  $("memDay").oninput = () => {
+    const day = Number($("memDay").value);
+    if (!Number.isInteger(day) || day < 1 || day > 31) return;
+    if (currentCustom) {
+      const list = cp(monthAdditions(currentCustom.monthId));
+      const item = list.find((x) => x.id === currentCustom.id);
+      if (!item) return;
+      item.day = day;
+      setMonthAdditions(currentCustom.monthId, list);
+      save();
+      render(true);
+      return;
+    }
+    if (!current?.memoryId) return;
+    const orig = baseMemoryById.get(current.memoryId).mem;
+    setDraftVal(`memory.${current.memoryId}.day`, day, orig.day);
+    save();
+    render(true);
   };
-  $("preview").onclick=()=>{
-    const url=new URL(api.baseURL);
-    url.searchParams.set("preview","admin");
-    if (current.group==="vk") url.searchParams.set("vk","1");
-    else if (!current.id.startsWith("copy.") && !["meta.girlName","meta.boyName"].includes(current.id))
-      url.searchParams.set("field",current.id);
-    else if(["sign","quest","games"].includes(current.group)||current.id.endsWith("Name")) url.searchParams.set("screen","map");
-    else if(current.group==="end") url.searchParams.set("screen","finale");
-    window.open(url,"_blank","noopener");
-  };
-  $("local").onchange=()=>{
+
+  $("memBadge").oninput = () => {
+    const badge = $("memBadge").value;
+    if (currentCustom) {
+      const list = cp(monthAdditions(currentCustom.monthId));
+      const item = list.find((x) => x.id === currentCustom.id);
+      if (!item) return;
+      if (badge.trim()) item.badge = badge;
+      else delete item.badge;
+      setMonthAdditions(currentCustom.monthId, list);
+      save();
+      return;
+    }
+    if (!current?.memoryId) return;
+    const orig = baseMemoryById.get(current.memoryId).mem;
     try {
-      localStorage.setItem(api.localKey,$("local").checked?"1":"0");
-      $("state").textContent="Обновите вкладку игры";
-    } catch { $("local").checked=false;warn("Браузер запретил запись."); }
+      api.validate({ version: 1, values: { [`memory.${current.memoryId}.badge`]: badge } });
+      warn("");
+      setDraftVal(`memory.${current.memoryId}.badge`, badge, orig.badge || "");
+      save();
+    } catch (e) {
+      warn(e.message);
+    }
   };
-  $("manage").onclick=()=>{
-    $("changes").textContent="Изменённых полей в черновике — "+Object.keys(draft.values).length;
-    $("notice").textContent="";
+
+  $("toggleDeleteBtn").onclick = () => {
+    if (currentCustom) {
+      if (!confirm("Удалить добавленное фото из календаря?")) return;
+      const list = cp(monthAdditions(currentCustom.monthId)).filter((x) => x.id !== currentCustom.id);
+      setMonthAdditions(currentCustom.monthId, list);
+      currentCustom = null;
+      save();
+      render(false);
+      return;
+    }
+    if (!current?.memoryId) return;
+    const memId = current.memoryId;
+    const p = memoryProps(memId);
+    const nextEnabled = p.enabled === false;
+    setDraftVal(`memory.${memId}.enabled`, nextEnabled, true);
+    save();
+    render(true);
+  };
+
+  $("replaceFileInput").onchange = async () => {
+    const file = $("replaceFileInput").files[0];
+    if (!file) return;
+    try {
+      $("state").textContent = "Обрабатываю файл…";
+      const prep = await prepareChosenFile(file);
+      if (currentCustom) {
+        const list = cp(monthAdditions(currentCustom.monthId));
+        const item = list.find((x) => x.id === currentCustom.id);
+        if (!item) return;
+        item.type = prep.type;
+        item.src = prep.src;
+        if (prep.thumb) item.thumb = prep.thumb;
+        setMonthAdditions(currentCustom.monthId, list);
+        save();
+        render(true);
+      } else if (current?.memoryId) {
+        const memId = current.memoryId;
+        const orig = baseMemoryById.get(memId).mem;
+        setDraftVal(`memory.${memId}.type`, prep.type, orig.type);
+        setDraftVal(`memory.${memId}.src`, prep.src, orig.src);
+        setDraftVal(`memory.${memId}.thumb`, prep.thumb || "", orig.thumb || "");
+        save();
+        render(true);
+      }
+      warn("");
+      showToast("Файл заменён! Нажмите «Опубликовать в сеть», чтобы сохранить на сайте.");
+    } catch (e) {
+      warn(String(e?.message || e));
+    } finally {
+      $("replaceFileInput").value = "";
+      status();
+    }
+  };
+
+  // Add new photo/video flow
+  let preparedNewMedia = null;
+  $("addMediaBtn").onclick = () => {
+    preparedNewMedia = null;
+    showAddMediaForm();
+  };
+  $("cancelNewMedia").onclick = () => {
+    addingMedia = false;
+    preparedNewMedia = null;
+    $("addMediaCard").hidden = true;
+    document.body.classList.remove("editing");
+    render(false);
+  };
+  $("newFileInput").onchange = async () => {
+    const file = $("newFileInput").files[0];
+    if (!file) return;
+    try {
+      $("newFileLabel").textContent = "Обрабатываю файл…";
+      preparedNewMedia = await prepareChosenFile(file);
+      $("newFileLabel").textContent = `Выбран: ${file.name} (нажмите, чтобы заменить)`;
+      const box = $("newMediaPreview");
+      box.replaceChildren();
+      if (preparedNewMedia.type === "video") {
+        const v = document.createElement("video");
+        v.controls = true;
+        v.playsInline = true;
+        v.src = preparedNewMedia.previewUrl;
+        box.append(v);
+      } else {
+        const img = document.createElement("img");
+        img.alt = "Предпросмотр нового фото";
+        img.src = preparedNewMedia.previewUrl;
+        box.append(img);
+      }
+      box.hidden = false;
+      warn("");
+    } catch (e) {
+      preparedNewMedia = null;
+      $("newFileLabel").textContent = "Выбрать фото или видео с устройства";
+      warn(String(e?.message || e));
+    }
+  };
+
+  $("saveNewMedia").onclick = () => {
+    if (!preparedNewMedia) {
+      warn("Сначала выберите фото или видео с устройства.");
+      return;
+    }
+    const monthId = $("newMonth").value;
+    const day = Number($("newDay").value);
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
+      warn("Укажите день месяца от 1 до 31.");
+      return;
+    }
+    const caption = $("newCaption").value.trim();
+    const badge = $("newBadge").value.trim();
+    const badgeColor = $("newBadgeColor").value;
+    const newItem = {
+      id: "custom-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      day,
+      type: preparedNewMedia.type,
+      src: preparedNewMedia.src,
+      ...(preparedNewMedia.thumb ? { thumb: preparedNewMedia.thumb } : {}),
+      caption,
+      ...(badge ? { badge, badgeColor } : {}),
+    };
+    const nextList = [...cp(monthAdditions(monthId)), newItem];
+    try {
+      api.validate({ version: 1, values: { [`month.${monthId}.additions`]: nextList } });
+    } catch (e) {
+      warn(e.message);
+      return;
+    }
+    warn("");
+    setMonthAdditions(monthId, nextList);
+    save();
+    addingMedia = false;
+    preparedNewMedia = null;
+    $("addMediaCard").hidden = true;
+    currentCustom = { monthId, id: newItem.id };
+    render(true);
+    showToast("Добавлено в календарь! Нажмите «Опубликовать в сеть», чтобы выгрузить на сайт.");
+  };
+
+  $("reset").onclick = () => {
+    if (currentCustom) {
+      const baseList = monthAdditions(currentCustom.monthId, "base");
+      const orig = baseList.find((x) => x.id === currentCustom.id);
+      const list = cp(monthAdditions(currentCustom.monthId));
+      const idx = list.findIndex((x) => x.id === currentCustom.id);
+      if (idx >= 0) {
+        if (orig) list[idx] = cp(orig);
+        else list.splice(idx, 1);
+        setMonthAdditions(currentCustom.monthId, list);
+        if (!orig) currentCustom = null;
+        save();
+        render(Boolean(orig));
+      }
+      return;
+    }
+    if (!current) return;
+    if (current.group === "memory" && current.memoryId) {
+      for (const k of ["enabled", "day", "type", "src", "thumb", "caption", "badge", "badgeColor"]) {
+        delete draft.values[`memory.${current.memoryId}.${k}`];
+      }
+      invalid = false;
+      warn("");
+      save();
+      render(true);
+      return;
+    }
+    $("text").value = rowBase(current);
+    $("text").oninput();
+    if (group === "changed") render(true);
+  };
+
+  $("preview").onclick = () => {
+    const url = new URL(api.baseURL);
+    url.searchParams.set("preview", "admin");
+    if (current?.group === "vk") url.searchParams.set("vk", "1");
+    else if (current && !current.id.startsWith("copy.") && !["meta.girlName", "meta.boyName"].includes(current.id))
+      url.searchParams.set("field", current.id);
+    else if (current && (["sign", "quest", "games"].includes(current.group) || current.id.endsWith("Name")))
+      url.searchParams.set("screen", "map");
+    else if (current?.group === "end") url.searchParams.set("screen", "finale");
+    window.open(url, "_blank", "noopener");
+  };
+
+  $("local").onchange = () => {
+    try {
+      localStorage.setItem(api.localKey, $("local").checked ? "1" : "0");
+      $("state").textContent = "Обновите вкладку игры";
+    } catch {
+      $("local").checked = false;
+      warn("Браузер запретил запись.");
+    }
+  };
+
+  $("publishNow").onclick = publishOneClick;
+  $("dialogPublishBtn").onclick = publishOneClick;
+
+  $("manage").onclick = () => {
+    $("changes").textContent = "Изменений готово к публикации: " + countChanges();
+    $("notice").textContent = "";
     $("publish").showModal();
   };
-  $("download").onclick=async()=>{
+
+  $("download").onclick = async () => {
     try {
-      const latest=await api.loadPublished();
-      const conflict=rows.some(r=>dirty(r) && base(r)!==(latest.values[r.id]??r.value) && value(r)!==(latest.values[r.id]??r.value));
-      if(conflict&&!confirm("Те же поля уже изменены на сайте. Использовать для них ваш вариант?"))return;
-      const doc=api.combine(latest,draft);
-      const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)+"\n"],{type:"application/json"}));
-      const a=document.createElement("a");
-      a.href=url;a.download="content-overrides.json";a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
-      $("notice").textContent="Файл подготовлен. Загрузите его на GitHub.";
-    } catch(e) { $("notice").textContent=e.message; }
+      const latest = await api.loadPublished();
+      const doc = api.combine(latest, draft);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + "\n"], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "content-overrides.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      $("notice").textContent = "Резервная копия content-overrides.json скачана.";
+    } catch (e) {
+      $("notice").textContent = e.message;
+    }
   };
-  $("import").onclick=()=>$("file").click();
-  $("file").onchange=async()=>{
-    const file=$("file").files[0];
-    if(!file)return;
+
+  $("import").onclick = () => $("file").click();
+  $("file").onchange = async () => {
+    const file = $("file").files[0];
+    if (!file) return;
     try {
-      if(file.size>2e6)throw Error("Файл больше 2 МБ.");
-      const next=api.validate(JSON.parse(await file.text()));
-      if(Object.keys(draft.values).length&&!confirm("Заменить текущий черновик содержимым файла?"))return;
-      draft=api.blank();
-      for(const row of rows) {
-        const v=next.values[row.id]??row.value;
-        if(v!==base(row))draft.values[row.id]=v;
+      if (file.size > 2e6) throw Error("Файл больше 2 МБ.");
+      const next = api.validate(JSON.parse(await file.text()));
+      if (Object.keys(draft.values).length && !confirm("Заменить текущий черновик содержимым файла?")) return;
+      draft = api.blank();
+      for (const [k, v] of Object.entries(next.values)) {
+        const r = rows.find((x) => x.id === k);
+        const fallback = r ? r.value : k.endsWith(".enabled") ? true : k.endsWith(".additions") ? [] : undefined;
+        if (!eq(v, baseVal(k, fallback))) draft.values[k] = cp(v);
       }
-      save();$("publish").close();document.body.classList.remove("editing");$("categories").lastChild.click();
-    } catch(e){$("notice").textContent="Импорт отменён. "+e.message}
-    finally{$("file").value=""}
+      save();
+      $("publish").close();
+      document.body.classList.remove("editing");
+      $("categories").lastChild.click();
+    } catch (e) {
+      $("notice").textContent = "Импорт отменён. " + e.message;
+    } finally {
+      $("file").value = "";
+    }
   };
-  $("discard").onclick=()=>{
-    if(!confirm("Удалить все местные правки и вернуть опубликованные тексты?")) return;
-    draft=api.blank();save();render(true);$("publish").close();
+
+  $("discard").onclick = () => {
+    if (!confirm("Удалить все неопубликованные правки и вернуть текущую версию из сети?")) return;
+    draft = api.blank();
+    pendingBlobs.clear();
+    currentCustom = null;
+    addingMedia = false;
+    save();
+    render(true);
+    $("publish").close();
   };
-  render();status();
-})().catch(err=>{document.getElementById("state").textContent="Ошибка загрузки";console.error(err)});
+
+  render();
+  status();
+})().catch((err) => {
+  document.getElementById("state").textContent = "Ошибка загрузки";
+  console.error(err);
+});

@@ -491,6 +491,7 @@
       try { window.TrailWorld.resetSideQuestItems(); } catch {}
     }
     state.trail.opened = new Set();
+    Object.assign(trailRain, freshRain());
     deliveryPins.clear();
     npcQuoteIdx.clear();
     state.trail.beforeDelivery = null;
@@ -1306,7 +1307,7 @@
   const DEFAULT_AUDIO_SETTINGS = {
     enabled: true,
     steps: 0.85,
-    trees: 0.70,
+    trees: 0.14,
     nature: 0.75,
     typingOn: true,
     typing: 0.75,
@@ -1412,7 +1413,7 @@
       localStorage.setItem(STORAGE_AUDIO_V86, JSON.stringify({
         enabled: Boolean(audioSettings.enabled),
         steps: Math.round(clamp01(audioSettings.steps, 0.85) * 1000) / 1000,
-        trees: Math.round(clamp01(audioSettings.trees, 0.70) * 1000) / 1000,
+        trees: Math.round(clamp01(audioSettings.trees, DEFAULT_AUDIO_SETTINGS.trees) * 1000) / 1000,
         nature: Math.round(clamp01(audioSettings.nature, 0.75) * 1000) / 1000,
         typingOn: Boolean(audioSettings.typingOn),
         typing: Math.round(clamp01(audioSettings.typing, 0.75) * 1000) / 1000,
@@ -2159,7 +2160,7 @@
         const u = pickNoRepeat(key);
         if (u) dispatchCue(key, "effects", u, vol == null ? 0.14 : vol, 0.93 + Math.random() * 0.14);
       },
-      updateNature(mode, baseLevel, pondWeight, treesFactor) {
+      updateNature(mode, baseLevel, pondWeight, treesFactor, shower = 0) {
         syncMediaDucking();
         const c = ac();
         if (!c || !ensureBuses()) return;
@@ -2176,7 +2177,7 @@
             tau: 0.55,
           },
           nature_winter: {
-            gain: (isOn && mode === "winter") ? lv : 0,
+            gain: (isOn && mode === "winter") ? lv * (1 - shower) : 0,
             bus: natureBus,
             tau: 0.65,
           },
@@ -2186,7 +2187,7 @@
             tau: 0.65,
           },
           nature_autumn: {
-            gain: (isOn && mode === "autumn") ? lv : 0,
+            gain: isOn ? (mode === "autumn" ? lv : .34 * shower) : 0,
             bus: natureBus,
             tau: 0.65,
           },
@@ -2380,12 +2381,22 @@
     return "stone";
   }
 
-  const trailRain={inside:false,clock:0,next:0,showers:0,raining:false,level:0,open:0};
+  function freshRain() {
+    return {inside:false,clockStarted:false,clock:0,next:0,showers:0,raining:false,level:0,open:0,weight:0};
+  }
+  const trailRain = freshRain();
   function advanceTrailRain(dt) {
     const outside=state.screen==="map" && !state.interior && !state.seasonActive;
-    const autumn=outside && window.TrailWorld?.seasonAt(state.player.x,state.player.y)==="autumn";
+    const weight=outside ? window.TrailWorld.rainWeight(state.player.x,state.player.y) : 0;
     const onFoot=outside && !state.trailCar.driving && !state.actionCutscene;
-    window.WorldWind?.stepRain(trailRain,autumn,onFoot,dt,shotMotion.matches);
+    const before = trailRain.open;
+    trailRain.weight = weight;
+    window.WorldWind?.stepRain(trailRain,weight>0,onFoot,dt,shotMotion.matches,weight);
+    // Keep walking and dialogue responsive throughout the opening animation.
+    if (!shotMotion.matches && onFoot && !state.dialogue.active) {
+      if (before < .05 && trailRain.open >= .05) Sfx.foley("action_fabric", .14);
+      if (before < .42 && trailRain.open >= .42) Sfx.foley("whoosh", .14);
+    }
   }
   function updateMapNatureAmbience() {
     if (state.screen !== "map") {
@@ -2400,7 +2411,7 @@
       }
       return;
     }
-    Sfx.updateNature("winter", 0.30, 0, 1.0);
+    Sfx.updateNature("winter", 0.30, 0, 1.0, trailRain.level * trailRain.weight);
   }
 
   function pxHeartsHtml(hp, maxHp) {
@@ -3290,7 +3301,8 @@
   function resolvePortraitSeason() {
     if (state.interior) {
       const lm = state.interior.landmark;
-      if (lm === "zvezda_stadium") return "winter";
+      if (lm === "zvezda_stadium") return "amkar";
+      if (lm === "dance_10studio") return "spring";
       if (lm === "bakery_chudo" || lm === "magnit") return "autumn";
       return "summer";
     }
@@ -3312,27 +3324,18 @@
     }
     return {who:Object.hasOwn(SPEAKER_NAMES, who) ? who : "denis", npcPreset:null};
   }
-  let portraitInk;
   function updateDialoguePortrait(tSec) {
     const cv = $("rpg-portrait"), d = state.dialogue;
     if (!cv || !d.active) return;
     if (cv.width !== 16 || cv.height !== 16) cv.width = cv.height = 16;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    // The source drawer uses a 20px square. Sample the whole face, not a cropped
-    // center, onto the actual 16×16 backing store. CSS scales only that pixel grid.
-    if (!portraitInk) {
-      const source = document.createElement("canvas");
-      source.width = source.height = 20;
-      portraitInk = source.getContext("2d");
-    }
     ctx.imageSmoothingEnabled = false;
-    if (portraitInk && window.PixelSprites?.drawPortrait16) {
+    if (window.PixelSprites?.drawPortrait16) {
       try {
-        window.PixelSprites.drawPortrait16(portraitInk, {...d.portrait, season:d.season, actor:d.actor, expr:d.expr}, tSec);
-        ctx.drawImage(portraitInk.canvas, 0, 0, 16, 16);
+        window.PixelSprites.drawPortrait16(ctx, {...d.portrait, season:d.season, actor:d.actor, expr:d.expr}, tSec);
         return;
-      } catch { /* An incomplete sheet must not interrupt the dialogue or the map loop. */ }
+      } catch { /* Missing portrait art must not interrupt a dialogue. */ }
     }
     // A readable face even if the optional art provider hasn't loaded yet.
     ctx.fillStyle="#2e2839";ctx.fillRect(0,0,16,16);
@@ -3896,6 +3899,7 @@
   }
 
   function updateQuestPill() {
+    $("btn-emote")?.classList.toggle("hidden", state.interior?.landmark === "zvezda_stadium");
     const pill = $("quest-pill");
     const txt = $("quest-text");
     if (!pill || !txt) return;
@@ -3915,8 +3919,8 @@
       }
       if (lm === "zvezda_stadium") {
         txt.textContent = st.zvezdaScored
-          ? "Гол в девятку засчитан! «Амкар Пермь» вперёд"
-          : "Подойди к точке пенальти и ударь в девятку!";
+          ? "Серия выиграна! Попробуй обводку в центре поля."
+          : "В центре — обводка, справа — пенальти. Забей 2 из 5!";
         return;
       }
       if (lm === "magnit") {
@@ -4525,7 +4529,7 @@
       if (!studioStage) {
         const greetings = {
           apartment: ["dasha", "Заходим, любименький! Твикс наверняка уже ждёт нас у миски."],
-          zvezda_stadium: ["denis", "Добро пожаловать на «Звезду»! Тут ревут трибуны «Амкара» — покажу тебе удар в девятку!"],
+          zvezda_stadium: ["denis", "Добро пожаловать на «Звезду»! Разомнусь в центре поля, потом пробью пенальти справа!"],
           magnit: ["denis", "Пункт первый нашего ритуала — «Магнит»! Берём попить и снеки в клуб."],
           bakery_chudo: ["dasha", "Ммм, как пахнет свежей выпечкой! Берём булочку с варёной сгущёнкой и запеканку!"],
           arena_pc: ["denis", "«АРЕНА 24/7»! Админ, нам два места в PREMIUM на 5 часов — залетаем в CS2!"],
@@ -7172,6 +7176,18 @@
     playSfx("click");
     const q = npc.sideQuestId ? findSideQuestById(npc.sideQuestId) : null;
     const npcKey = npc.id || npc.name || "npc";
+    if (npc.isCat) {
+      npc.petTime = 2.4;
+      npc.pause = Math.max(npc.pause || 0, npc.petTime);
+      npc.frame = 0;
+      npc.dir = "down";
+      state.story.twixPetted = true;
+      state.story.talkedNpcs = [...getTalkedNpcSet().add(npcKey)];
+      saveStory();
+      setSpeech(nextNpcQuote(npc), 3.2, "twix", "love", { actor: npc, npcPreset: "twix" });
+      setInteractCooldown(480);
+      return;
+    }
     const npcMeta = { actor: npc, speaker: npc.name || "Житель города", npcPreset: npc.preset || npc.look || npc.sprite };
     const say = (text, timer, expr) => {
       playDialogueSeq([{ ...npcMeta, who: "npc", text, timer, expr }], null, conversationShot(npcPoint(npc), npc));
@@ -8572,6 +8588,19 @@
         x: ac.doorX,
         y: ac.doorY + 4,
         draw: (c) => {
+          if (ac.spot.landmark === "zvezda_stadium") {
+            // Dasha sees Denis off outside. Only he crosses the threshold.
+            const approach = Math.min(1, ac.t / .42);
+            const enter = Math.max(0, Math.min(1, (ac.t - .78) / (ac.dur - .78)));
+            const mx = ac.startX + 16 + (ac.doorX - ac.startX - 16) * approach;
+            const my = ac.startY + (ac.doorY - ac.startY) * approach - enter * 16;
+            S.drawCharacter(c, "dasha", ac.startX - 32, ac.startY - 44, 2, 0, season, false, "right", { t });
+            c.save();
+            c.globalAlpha = 1 - enter;
+            S.drawCharacter(c, "denis", mx - 16, my - 46, 2, approach < 1 || enter ? wf : 0, season, false, "up", { t });
+            c.restore();
+            return;
+          }
           if (ac.t < 0.42) {
             const k = ac.t / 0.42;
             const dx = ac.startX - 14 + ((ac.doorX - 8) - (ac.startX - 14)) * k;
@@ -8689,7 +8718,7 @@
             reportActor("misha", bx + 10 + sway, by, 56, true);
             S.drawPixelHeart(c, bx - 6 + sway, by - 62 + Math.round(Math.cos(t * 4) * 2), 2, "#ff4d6d", "#ffe07d");
           }
-          if(trailRain.open && wp.kind!=="snow_angels") drawPairUmbrella(c,trailRain.open);
+          if(trailRain.open && wp.kind!=="snow_angels") drawPairUmbrella(c,trailRain.open,t);
         },
       });
     } else if (tcar.driving) {
@@ -8742,7 +8771,7 @@
         actors.push({
           x: bx,
           y: by,
-          draw: (c) => S.drawPuppy(c, bx, by, 2.4, t, { dir: bf.dir || "left", moving: bf.moving, phase: bf.phase }),
+          draw: (c) => S.drawPuppy(c, bx, by, 2, t, { dir: bf.dir || "left", moving: bf.moving, phase: bf.phase }),
         });
       }
     }
@@ -8836,6 +8865,7 @@
       isChestLocked: () => false,
       waypoint: (state.cinematic || !gameSettings.showHints || pinAtFocus) ? null : pin,
       skipCrispText: Boolean(state.cinematic),
+      rainLevel: trailRain.level,
       weatherStep: gameSettings.weather === "low" ? 4 : (gameSettings.weather === "medium" ? 2 : 1),
     });
     if (!state.cinematic && gameSettings.showHints && deliveryPins.size) {
@@ -9237,6 +9267,10 @@
         } else {
           updatePlayer(dt);
           updateEmote(dt);
+          const drill = state.interior?.drill;
+          if (drill && !window.StadiumArt.updateDrill(drill, state.player, dt, playSfx)) {
+            state.interior.drill = null;
+          }
         }
         if (state.interior.landmark === "school") {
           updateSchoolScenario(dt);
@@ -9554,7 +9588,7 @@
         ? focusDate.format(new Date(Date.UTC(DATA.meta.year||2026,sp.monthIdx,sp.mem.day))) : sp.label;
       return (sp.mem?.type==="video"?"Видео: ":"Фото: ")+date;
     }
-    if (sp.kind === "npc_chat") return "Поговорить: "+(sp.npc.name || "Житель");
+    if (sp.kind === "npc_chat") return sp.npc.isCat ? "Погладить Твикс" : "Поговорить: "+(sp.npc.name || "Житель");
     if (sp.kind === "side_quest_item") return "Взять: "+(sp.item.label || "Находка");
     if (sp.kind === "exit") return "Выйти";
     if (sp.kind === "shop_item" || sp.kind === "shop_pay") return (sp.title || sp.actionText).trim();
@@ -9583,7 +9617,11 @@
       // report the camera-relative pixel actually used for their sprite.
       x=drawn?.x ?? 2*Math.round(p.x/2); y=drawn?.y ?? 2*Math.round(p.y/2); dy=62;
     }
-    else if (sp.kind==="building") {const door=resolveBuildingDoorThreshold(sp); x=door.x;y=door.y;dy=54;}
+    else if (sp.kind==="building") {
+      const door=resolveBuildingDoorThreshold(sp);
+      x=door.x; y=door.y;
+      dy=Math.max(60, y-state.player.y+94);
+    }
     else if (sp.interactKind==="doorbell") {x=sp.doorX; y=sp.y;dy=58;}
     else if (sp.interactKind==="bus30") {x=sp.boardX ?? sp.doorX;y=sp.boardY ?? sp.doorY;dy=68;}
     else if (sp.kind==="chest") dy=48;
@@ -9595,11 +9633,15 @@
     else if (sp.kind==="exit") dy=-14;
     else if (sp.kind==="quest_flower" || sp.kind==="side_quest_item") dy=25;
     else if (sp.kind==="minigame" || sp.kind==="yard_scenario") dy=58;
+    else if (state.interior && ["drill", "perm_game", "calendar", "ritual_pickup"].includes(sp.kind)) {
+      // Keep the focus tag above both heads when the pair stands on the marker.
+      dy = Math.max(dy, y - state.player.y + 76);
+    }
     else if (sp.kind==="world_pose_stand" && state.worldPose) {
       x=state.worldPose.x ?? x; y=state.worldPose.y ?? y; dy=62;
     }
     const label=focusedName(sp), touch=touchControls();
-    const box=Number.isFinite(x) && Number.isFinite(y) && CrispText.focus(x,y-dy,(touch?"":"[E] ")+label);
+    const box=Number.isFinite(x) && Number.isFinite(y) && CrispText.focus(x,y-dy,(touch || sp.id==="zv_flight" ? "" : "[E] ")+label);
     if (!box || touch || !focusButton) { hideFocusButton(); return; }
     // The existing keyboard/mouse button is just the hit area of the painted
     // label. No second piece of visible UI and no off-screen tab stop.
@@ -9662,8 +9704,8 @@
             x: npc.cx,
             y: npc.cy,
             badge: npc.name || "РЯДОМ",
-            title: "Поздороваться и поболтать",
-            actionText: "ПРИВЕТ",
+            title: npc.isCat ? "Погладить Твикс" : "Поздороваться и поболтать",
+            actionText: npc.isCat ? "ПОГЛАДИТЬ" : "ПРИВЕТ",
           };
         }
       }
@@ -9727,6 +9769,9 @@
           actionText: info.actionText,
         };
       }
+      if (state.interior.drill && best?.kind !== "exit") {
+        best = window.StadiumArt.drillPrompt(state.interior.drill, state.player);
+      }
       if (maybeStartQuestNpc(best)) return;
       state.nearSpot = best;
       if (best) {
@@ -9781,7 +9826,7 @@
           if (npc) {
             const pos=npcPoint(npc);
             consider({id:"wnpc_"+npc.id,kind:"npc_chat",npc,...pos,doorX:pos.x,doorY:pos.y,label:npc.name,
-              place:npc.sideQuestId&&!getSideQuestDoneSet().has(npc.sideQuestId)?"Поговорить о просьбе":"Помахать и поболтать",actionText:"Привет"},
+              place:npc.isCat?"Погладить Твикс":npc.sideQuestId&&!getSideQuestDoneSet().has(npc.sideQuestId)?"Поговорить о просьбе":"Помахать и поболтать",actionText:npc.isCat?"Погладить":"Привет"},
               Math.hypot(p.x-pos.x,p.y-pos.y),50);
           }
         }
@@ -9892,6 +9937,10 @@
         showScreen("calendar");
       } else if (state.nearSpot.kind === "minigame") {
         startGymLive(state.nearSpot);
+      } else if (state.nearSpot.kind === "drill") {
+        const d = state.interior.drill;
+        state.interior.drill = d ? window.StadiumArt.drillAction(d, state.player) : window.StadiumArt.startDrill();
+        updateProximitySpot();
       } else if (state.nearSpot.kind === "perm_game") {
         const sp = state.nearSpot;
         const gid = sp.gameId;
@@ -9950,10 +9999,11 @@
                   playSfx("ach");
                   unlockAchievement("zvezda_goal", "Девятка на «Звезде»");
                   spawnSparks(["#ff4d4d", "#ffffff", "#ffe07d"], 18);
-                  setSpeech("ГОООЛ! Прямо в девятку! Полузащитник #23 снова лучший, горжусь тобой, любименький!", 4.8, "dasha", "love");
+                  const cheer = res.topBins ? "ГОООЛ! Прямо в девятку!" : "Серия наша!";
+                  setSpeech(cheer + " Вот это удар! Вперёд, «Амкар»!", 3.2, "denis", "happy");
                 } else {
                   playSfx("blip");
-                  setSpeech("Разминочный удар! Сейчас прицелюсь точнее — ради тебя положу ровно в девятку!", 3.8, "denis", "happy");
+                  setSpeech("Разминочный удар! В следующий раз положу в девятку!", 3.8, "denis", "happy");
                 }
               } else if (gid === "cs2_arena") {
                 if (won) {
@@ -10081,8 +10131,7 @@
           const seq = state.nearSpot.lines.map((l) => Array.isArray(l) ? { who: l[0], text: l[1], expr: "happy" } : l);
           playDialogueSeq(seq);
         } else {
-          const who = state.nearSpot.who || (String(state.nearSpot.id || "").includes("twix") ? "twix" : "dasha");
-          if (who === "twix") { state.story.twixPetted = true; saveStory(); }
+          const who = state.nearSpot.who || "dasha";
           setSpeech(state.nearSpot.text || state.nearSpot.bubble || "Уютное место в Перми!", 3.8, who, "happy");
         }
       }
@@ -10477,7 +10526,7 @@
   }
 
   function startEmote(idx) {
-    if (state.screen !== "map") return;
+    if (state.screen !== "map" || state.interior?.landmark === "zvezda_stadium") return;
     if (state.car || state.trailCar.driving || state.swing || state.schoolQuest || state.yardQuest || state.actionCutscene || state.gymLive
       || state.storyCutscene || state.cinematic || state.dialogueSeq || state.worldPose || state.overlayActive || state.trail.bannerActive) return;
     const useIdx = typeof idx === "number" ? idx : emoteCycle;
@@ -10734,20 +10783,28 @@
   const smoothCover=v=>v*v*(3-2*v);
   // A short, non-blocking opening shot. Misha raises his inside hand first;
   // the ribs then fan out over both heads as Dasha steps into his shoulder.
-  function drawPairUmbrella(g,open) {
+  function drawPairUmbrella(g,open,t) {
     const m=drawnActors.misha,d=drawnActors.dasha;
     if(!m || !d || open<=.005 || Math.hypot(m.x-d.x,m.y-d.y)>74)return;
-    const rise=smoothCover(Math.min(1,open/.72));
-    const spread=smoothCover(Math.max(0,Math.min(1,(open-.20)/.80)));
+    const now=typeof t==="number"?t:performance.now()/1000;
+    const stowAlpha = open < 0.20 ? smoothCover(open / 0.20) : 1;
+    const foldPhase=Math.min(1,open/.36);
+    const rise=smoothCover(Math.min(1,open/.62));
+    const spreadRaw=Math.max(0,Math.min(1,(open-.32)/.68));
+    const spread=smoothCover(spreadRaw);
+    const popBounce=spreadRaw>0 && spreadRaw<1 ? Math.sin(spreadRaw*Math.PI)*2 : 0;
     const grid=v=>2*Math.round(v/2), toward=d.x<m.x?-1:1;
-    const hx=grid(m.x+toward*(5+4*rise)), hy=grid(m.y-18-9*rise);
+    const hx=grid(m.x+toward*(4+5*rise)), hy=grid(m.y-10-16*rise);
     const cx=grid(hx+((m.x+d.x)*.5-hx)*spread);
-    const high=Math.min(m.y-m.height,d.y-d.height)-20;
-    const top=grid(hy-10+(high-hy+10)*rise);
-    const half=2+Math.round((Math.max(17,Math.abs(m.x-d.x)/4+10)-2)*spread);
-    const depth=8+Math.round(2*(1-spread));
+    const high=Math.min(m.y-m.height,d.y-d.height)-20-popBounce;
+    const foldedTop=grid(hy-26*foldPhase);
+    const top=grid(foldedTop+(high-foldedTop)*spread);
     const px=(x,y,w,h,ink)=>{g.fillStyle=ink;g.fillRect(cx+x*2,top+y*2,w*2,h*2);};
-    // The shaft always terminates in Misha's palm, not the pair midpoint.
+
+    g.save();
+    g.globalAlpha *= stowAlpha;
+
+    // Shaft from umbrella tip into Misha's raised palm + J-hook wooden handle
     for(let y=top+4;y<=hy+2;y+=2){
       const u=(y-top)/Math.max(2,hy-top),x=grid(cx+(hx-cx)*u);
       g.fillStyle="#554536";g.fillRect(x,y,2,2);
@@ -10757,6 +10814,21 @@
     g.fillStyle="#59424a";g.fillRect(hx+(toward<0?2:-5),hy+1,4,4);
     g.fillStyle="#e0a182";g.fillRect(hx-2,hy-2,5,4);
     g.fillStyle="#ffcfaa";g.fillRect(hx-2,hy-2,3,2);
+
+    if (spreadRaw <= 0.04) {
+      // Clearly recognizable folded vertical umbrella held upright while pulling out or stowing away!
+      const hFold=Math.max(3,Math.round(9*foldPhase));
+      px(-1,1,3,hFold,"#243e45");
+      px(0,1,2,Math.max(2,hFold-1),"#4e8984");
+      px(0,1,1,Math.max(1,hFold-2),"#88b5a4");
+      if (hFold>=5) px(-1,Math.floor(hFold*0.62),3,1,"#d4ad79"); // strap around folded fabric
+      px(0,-1,1,2,"#a89468"); // brass tip
+      g.restore();
+      return;
+    }
+
+    const half=2+Math.round((Math.max(17,Math.abs(m.x-d.x)/4+10)-2)*spread);
+    const depth=8+Math.round(2*(1-spread));
     // Hand-plotted canvas ribs. Each cloth panel has a dipped scalloped hem.
     for(let x=-half;x<=half;x++) {
       const n=x/half, a=Math.abs(n);
@@ -10773,10 +10845,23 @@
       px(x,y,1,1,direction<0?"#507e75":"#396c6a");
     }
     px(0,-1,1,2,"#594e41");
+    // Tiny animated raindrop taps bouncing off the top of the open umbrella!
+    if (spread > 0.82 && trailRain.level > 0.18) {
+      for (let k = 0; k < 2; k++) {
+        const ph = (now * 3.1 + k * 0.53) % 1;
+        if (ph > 0.36) continue;
+        const rx = k === 0 ? -Math.round(half * 0.45) : Math.round(half * 0.35);
+        const rn = rx / half;
+        const ry = Math.round(depth * (1 - Math.sqrt(Math.max(0, 1 - rn * rn)))) - 1;
+        px(rx - (ph > 0.18 ? 1 : 0), ry - (ph > 0.18 ? 1 : 0), 1, 1, "#e6f7ff");
+        if (ph > 0.16) px(rx + 1, ry - 1, 1, 1, "#b4d9e8");
+      }
+    }
+    g.restore();
   }
   function getCoupleWalkingAnchors(x, y, indoor) {
     // Walking direction rotates the sprites, not who occupies each lane.
-    const spacing = indoor ? 14 : 16-5*smoothCover(trailRain.open);
+    const spacing = indoor ? 17 : 17-5*smoothCover(trailRain.open);
     return { dX: x - spacing, dY: y + 2, mX: x + spacing, mY: y - 2 };
   }
 
@@ -10828,7 +10913,7 @@
   function drawPairInFrame(ctx,t,indoors,pose,part=null) {
     ctx.save(); ctx.translate(pose.offset.x,pose.offset.y);
     drawCoupleOnMap(ctx,t,indoors,part,pose);
-    if(!indoors && part!=="misha" && trailRain.open) drawPairUmbrella(ctx,trailRain.open);
+    if(!indoors && part!=="misha" && trailRain.open) drawPairUmbrella(ctx,trailRain.open,t);
     ctx.restore();
     // Nameplates and speaker cues consume the feet that were actually painted,
     // including the foreground/rear split on opposite sides of a photo easel.
@@ -10842,13 +10927,8 @@
     const p = state.player;
     const sc = forceIndoor ? 2.4 : 2;
     const dir = p.dir || "down";
-    const season = !forceIndoor
-      ? (window.TrailWorld ? window.TrailWorld.seasonAt(p.x, p.y) : "winter")
-      : ((state.interior && state.interior.landmark === "dasha_house")
-        ? "winter"
-        : ((state.interior && state.interior.landmark === "podiezd")
-          ? (getActiveQuestId() === "q-autumn" ? "autumn" : "winter")
-          : "summer"));
+    const season = forceIndoor ? resolvePortraitSeason()
+      : (window.TrailWorld ? window.TrailWorld.seasonAt(p.x, p.y) : "winter");
     const winter = season === "winter" && !(state.interior && state.interior.landmark === "podiezd");
     const celebrateHop = state.celebrateTimer > 0 ? Math.round(Math.abs(Math.sin(t * 14)) * 5) * 2 : 0;
     const bob = celebrateHop;
@@ -10858,6 +10938,17 @@
 
     // Во время драки с соперник во дворе Даша стоит в безопасности у подъезда, а Миша дерётся спереди!
     const speakerNow = getActiveSpeakerKey();
+    if (forceIndoor && state.interior?.landmark === "zvezda_stadium") {
+      const shot = state.interior.drill?.shot;
+      const kicking = shot && shot.elapsed < .23;
+      const facing = (kicking || (state.interior.drill && !p.frame)) ? "left" : dir;
+      const S = window.PixelSprites;
+      S.drawUnifiedShadowWorld(ctx, px, py, 2, { kind: "oval", rx: 6, ry: 2, castY: 3, yBase: 0 });
+      S.drawCharacter(ctx, "denis", px - 16, py - 46 - bob, 2, kicking ? 0 : p.frame,
+        "amkar", false, facing, { outfit: "amkar", pose: kicking ? "kick" : "", t });
+      reportActor("misha", px, py, 50, true);
+      return;
+    }
     if (state.yardQuest && (state.yardQuest.stage === "fight" || state.yardQuest.stage === "intro" || state.yardQuest.stage === "lost")) {
       if (window.PixelSprites && window.PixelSprites.drawUnifiedShadowWorld) {
         window.PixelSprites.drawUnifiedShadowWorld(ctx, px, py, 2, { kind: "oval", rx: 6, ry: 2, castY: 3, yBase: 0 });
@@ -10960,7 +11051,7 @@
       }
     }
     if (part === "misha") return; // the rear pass must not duplicate shared effects
-    if(forceIndoor || !trailRain.open) window.PixelSprites.drawPixelHeart(ctx, px - 6, dy - 10 + Math.round(Math.sin(t * 4)) * 2, forceIndoor ? 1.5 : 2, "#ff4d6d", "#ffd0d9");
+    if(forceIndoor || !trailRain.open) window.PixelSprites.drawPixelHeart(ctx, px - 8, py - 80 - bob + Math.round(Math.sin(t * 4)) * 2, 2, "#ff4d6d", "#ffd0d9");
 
     // Пиксельный пар изо рта на морозе!
     if (winter && !isUpDir(dir)) {
@@ -11056,8 +11147,9 @@
     const a = getCoupleWalkingAnchors(cx, bottomY, true);
     const mishaX = Math.round((a.mX - 8 * sc) / 2) * 2;
     const dashaX = Math.round((a.dX - 8 * sc) / 2) * 2;
-    S.drawCharacter(ctx, "dasha", dashaX, dy + bottomY - a.dY, sc, p.frame, false, false, reflDir);
-    S.drawCharacter(ctx, "misha", mishaX, dy + bottomY - a.mY, sc, mishaFrame, false, false, reflDir);
+    const season = resolvePortraitSeason();
+    S.drawCharacter(ctx, "dasha", dashaX, dy + bottomY - a.dY, sc, p.frame, season, false, reflDir, { t: nowT });
+    S.drawCharacter(ctx, "misha", mishaX, dy + bottomY - a.mY, sc, mishaFrame, season, false, reflDir, { t: nowT });
   }
 
   /* ==========================================================================
@@ -12710,6 +12802,9 @@
     if (typeof room.drawOverlay === "function") {
       room.drawOverlay(pctx, t);
     }
+    if (room.id === "zvezda_stadium") {
+      window.StadiumArt.drawDrill(pctx, state.interior.drill, state.player);
+    }
     if (state.gymLive) {
       drawGymLiveBar(pctx, state.gymLive, t);
     }
@@ -12762,6 +12857,8 @@
           // Baked room label & doormat already show exit; avoid duplicate floating pill over spawn rug.
         } else if ((it.kind === "calendar" || it.kind === "dasha_apt" || it.kind === "podiezd_window") && tagLabel) {
           CrispText.tag(it.x, it.y - 26 + bobY, tagLabel, "#ff4d6d", "#fff8ea", "rgba(32, 16, 24, 0.88)");
+        } else if (it.kind === "drill" && !state.interior.drill) {
+          CrispText.tag(it.x, it.y - 26 + bobY, tagLabel, "#ffda50", "#fff8ea");
         } else if (it.kind === "perm_game" || it.kind === "ritual_pickup") {
           const completed = it.kind === "ritual_pickup"
             ? Boolean((it.itemId === "magnit_snacks" && state.story.magnitSnacks) || (it.itemId === "chudo_buns" && state.story.chudoBuns) || (it.itemId === "vkusno_delivery" && state.story.vkusnoOrdered))
@@ -15255,7 +15352,7 @@
       if (tries === 1 && !document.querySelector("script[data-epilogue-retry]")) {
         const existingTag = document.querySelector('script[src^="epilogue.js"]');
         const s = document.createElement("script");
-        s.src = (existingTag && existingTag.getAttribute("src")) || ("epilogue.js?v=" + encodeURIComponent(window.__DD_APP_VERSION || window.__MD_APP_VERSION || "12"));
+        s.src = (existingTag && existingTag.getAttribute("src")) || ("epilogue.js?v=10&build=" + encodeURIComponent(window.__DD_APP_VERSION || window.__MD_APP_VERSION || "13"));
         s.async = true;
         s.dataset.epilogueRetry = "1";
         document.head.appendChild(s);
@@ -15824,19 +15921,13 @@
   ];
   const WD_SWATCHES = {
     auto: "#e8b858",
-    summer: "#232128",
-    crop_white: "#eeecf2",
-    autumn: "#64321d",
-    coat_cream: "#d8c4ae",
-    winter: "#14131b",
-    jeans: "#4c4d59",
-    boots: "#5e2b24",
-    jeans_black: "#181822",
-    tee_white: "#eeeef4",
-    tee_olive: "#3a5038",
-    joggers: "#aeb0b5",
-    trousers: "#23222b",
-    winter_pants: "#434553",
+    winter_puffer: "#bdc0cf", spring_leather: "#24272e", summer_red: "#d63638",
+    autumn_vest: "#dac5a6", proposal_black: "#191b22", burgundy_pants: "#7d2838",
+    grey_tracksuit: "#9ca2aa", brown_shorts: "#6f4b39", black_pants: "#1d2026",
+    blue_jeans: "#4b7298", headband: "#753548", ring: "#edac48", bouquet: "#c62942",
+    spring_bomber: "#2a2e36", summer_white: "#f2f4f7", autumn_jacket: "#414752",
+    amkar_23: "#c8232c", proposal_white: "#ffffff", grey_pants: "#636a74",
+    black_shorts: "#16181f", cream_jeans: "#d8dce2",
     none: "#cfc2a8",
     bow: "#e63556",
     shades: "#1f2330",
@@ -15873,7 +15964,7 @@
       btn.setAttribute("aria-pressed", item.id === cur ? "true" : "false");
       const sw = document.createElement("span");
       sw.className = "wd-swatch";
-      sw.style.backgroundColor = WD_SWATCHES[item.id] || "#d6be96";
+      sw.style.backgroundColor = wKey === "dasha" && item.id === "winter_puffer" ? "#4d3328" : WD_SWATCHES[item.id] || "#d6be96";
       const lbl = document.createElement("span");
       lbl.textContent = item.label;
       btn.appendChild(sw);
@@ -15922,27 +16013,38 @@
     const w = cv.width, h = cv.height;
     const t = (ts || performance.now()) * 0.001;
     ctx.imageSmoothingEnabled = false;
-    const bgSky = wdUi.season === "winter" ? "#263452" : (wdUi.season === "summer" ? "#2c4c48" : "#3a2e3e");
-    const bgFloor = wdUi.season === "winter" ? "#c8d9ee" : (wdUi.season === "summer" ? "#548a42" : "#9c6d42");
-    ctx.fillStyle = bgSky;
-    ctx.fillRect(0, 0, w, 78);
-    ctx.fillStyle = bgFloor;
-    ctx.fillRect(0, 78, w, h - 78);
-    ctx.fillStyle = "rgba(24, 18, 28, 0.25)";
-    ctx.fillRect(0, 78, w, 4);
-
-    const activeCx = wdUi.hero === "dasha" ? 54 : 114;
-    ctx.fillStyle = "rgba(255, 224, 125, 0.42)";
-    ctx.fillRect(activeCx - 24, 98, 48, 12);
-    ctx.fillStyle = "rgba(24, 18, 28, 0.28)";
-    ctx.fillRect(34, 102, 40, 6);
-    ctx.fillRect(94, 102, 40, 6);
+    const palette = {
+      winter: ["#283754", "#425779", "#cedeeb", "#91abc6"],
+      spring: ["#305766", "#57817a", "#a3c77a", "#628854"],
+      summer: ["#335663", "#527977", "#84b860", "#528344"],
+      autumn: ["#50354c", "#835260", "#dea460", "#a5694a"],
+    }[wdUi.season];
+    ctx.fillStyle = palette[0];
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = palette[1];
+    ctx.fillRect(0, 75, w, 9);
+    ctx.fillStyle = palette[2];
+    ctx.fillRect(0, 84, w, h - 84);
+    ctx.fillStyle = palette[3];
+    for (let x = 0; x < w; x += 12) ctx.fillRect(x, 84, 9, 3);
 
     const dir = WD_DIRS8[wdUi.dirIdx].id;
-    const frame = wdUi.walking ? ((Math.floor(t * 7.5) % 4) + 1) : 0;
-    const sc = 2;
-    S.drawCharacter(ctx, "dasha", 54 - 8 * sc, 104 - 23 * sc, sc, frame, wdUi.season, false, dir, { t });
-    S.drawCharacter(ctx, "misha", 114 - 8 * sc, 104 - 23 * sc, sc, frame, wdUi.season, false, dir, { t });
+    const frame = wdUi.walking ? Math.floor(t * 7.5) % 4 : 0;
+    ctx.save();
+    ctx.scale(3, 3);
+    for (const [who, x] of [["dasha", 16], ["misha", 40]]) {
+      const active = wdUi.hero === who;
+      ctx.fillStyle = palette[3];
+      ctx.fillRect(x - 9, 35, 18, 3);
+      ctx.fillRect(x - 7, 38, 14, 1);
+      if (active) {
+        ctx.fillStyle = "#ffda73";
+        ctx.fillRect(x - 9, 37, 18, 1);
+        ctx.fillRect(x - 7, 38, 14, 1);
+      }
+      S.drawCharacter(ctx, who, x - 8, 12, 1, frame, wdUi.season, false, dir, { t });
+    }
+    ctx.restore();
 
     wdUi.rafId = requestAnimationFrame(drawWardrobePreviewLoop);
   }

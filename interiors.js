@@ -7,7 +7,7 @@
      4. apartment      (960x560)  — Bright white lattice kitchen, floral throw sofa, floral bedroom, shower + Twix litter box
      5. zvezda_stadium (1080x600) — Stadion Zvezda, «АМКАР ПЕРМЬ» stands, yellow stairs, dugouts, penalty spot
      6. arena_pc       (1040x580) — ARENA 24/7 cyber-club, yellow/blue neon, DXRacer chairs, RGB CS2 setups
-     7. dance_10studio (960x560)  — Honey oak parquet, framed live mirror w/ vanity bulbs, barre, Denis seated on couch
+     7. dance_10studio (960x560)  — Honey oak parquet, framed live mirror w/ vanity bulbs, barre, velvet couch
    ALL PixelKit.plankFloor calls use safe palette keys (ZERO black striped floors!).
    Zero emojis, zero fillText in baked canvases (all labels via CrispText).
    ========================================================================== */
@@ -3806,80 +3806,87 @@
   let zvezdaCanvas = null;
 
   function buildZvezdaStatic(room) {
-    const c = document.createElement("canvas");
-    c.width = room.w;
-    c.height = room.h;
+    const art = window.StadiumArt;
+    const w = room.w / 2, h = room.h / 2;
+    const c = art.makeScene(w, h, false);
     const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
+    const p = (x, y, a, b, color) => px(ctx, x, y, a, b, color);
+    const chalk = "#e3efcd";
+    const dark = "#262236";
 
-    // Sky gradient + textured Perm apartment buildings behind stands (photo_10!)
-    px(ctx, 0, 0, room.w, 34, "#4f7eb8");
-    px(ctx, 0, 34, room.w, 34, "#74a4d6");
-    [[64, 12, 92, 56, "#b5a69b"], [468, 6, 148, 62, "#cfd4dc"], [840, 10, 134, 58, "#9e543e"]].forEach(([bx, by, bw, bh, bc]) => {
-      px(ctx, bx, by, bw, bh, bc);
-      for (let wy = by + 8; wy < by + bh - 8; wy += 12) {
-        for (let wx = bx + 10; wx < bx + bw - 12; wx += 18) {
-          px(ctx, wx, wy, 8, 7, "rgba(255,244,200,0.45)");
+    // Rubbery track, drainage and two covered team benches.
+    p(0, 86, w, 22, "#97505a");
+    for (let y = 87; y < 106; y += 6) {
+      p(0, y, w, 1, "#d18c77");
+      p(0, y + 1, w, 1, "#a95c60");
+    }
+    for (let x = 0; x < w; x += 16) {
+      p(x, 105, 15, 3, "#54404b");
+      p(x, 105, 15, 1, "#c29b85");
+    }
+    for (const x of [55, 393]) {
+      p(x + 2, 101, 94, 6, "#5e3848");
+      p(x, 87, 92, 18, dark);
+      p(x + 2, 89, 88, 10, "#485470");
+      for (let k = 0; k < 10; k++) {
+        const sx = x + 3 + k * 9;
+        p(sx, 93, 7, 9, "#641d37");
+        p(sx + 1, 93, 5, 6, "#d43447");
+        p(sx + 1, 93, 5, 1, "#ff795c");
+        p(sx, 99, 7, 2, "#f24e4c");
+        p(sx, 103, 1, 2, "#858097");
+      }
+      p(x - 1, 86, 94, 4, "#98243a");
+      p(x + 1, 85, 90, 2, "#f45053");
+      for (let k = 0; k < 4; k++) p(x + 1 + k * 29, 90, 1, 14, "#d0ccd0");
+    }
+
+    // Touchlines, goal and penalty areas, arcs and corner flags.
+    p(24, 114, 492, 2, chalk);
+    p(24, 277, 492, 2, chalk);
+    p(269, 114, 2, 165, chalk);
+    pixelRing(ctx, 270, 196, 34, 24, 2, 2, chalk, 1);
+    pixelDisc(ctx, 270, 196, 3, 2, chalk, 1);
+    for (const mirror of [false, true]) {
+      ctx.save();
+      if (mirror) {
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+      }
+      p(24, 114, 2, 165, chalk);
+      p(24, 147, 118, 2, chalk);
+      p(140, 147, 2, 92, chalk);
+      p(24, 237, 118, 2, chalk);
+      p(24, 166, 48, 2, chalk);
+      p(70, 166, 2, 54, chalk);
+      p(24, 218, 48, 2, chalk);
+      for (let i = -19; i <= 19; i++) p(141 + Math.round(9 * (1 - (i/19) ** 2)), 193 + i, 2, 2, chalk);
+      pixelDisc(ctx, 97, 193, 3, 2, chalk, 1);
+      for (const y of [114, 278]) {
+        p(24, y - 13, 1, 15, "#fff3c6");
+        p(25, y - 13, 7, 4, "#cb2441");
+        p(25, y - 13, 5, 1, "#ff724e");
+        p(25, y - 11, 7, 2, dark);
+      }
+      p(9, 164, 16, 61, "#11294555");
+      for (let i = 0; i < 5; i++) {
+        const x = 9 + i * 4;
+        p(x, 165 - i, 1, 57 + 2 * i, "#d0e7e98c");
+        if (i < 4) {
+          for (let j = 0; j < 15; j++) p(x, 165 - i + j * 4, 4, 1, "#cdede8aa");
         }
       }
-    });
-
-    // Red-black-white «АМКАР ПЕРМЬ» stands (photo_10 & photo_12!)
-    px(ctx, 0, 62, room.w, 108, "#e6e8ec");
-    for (let sy = 68; sy < 164; sy += 10) px(ctx, 0, sy, room.w, 3, "#bec4ce");
-    px(ctx, 110, 82, 340, 26, "#c8232c");
-    px(ctx, 146, 112, 280, 16, "#1f1f26");
-    px(ctx, 630, 82, 340, 26, "#c8232c");
-    px(ctx, 650, 112, 290, 16, "#1f1f26");
-    [220, 480, 600, 860].forEach((sx) => px(ctx, sx, 62, 16, 108, "#f0c832"));
-
-    // Scoreboard clock upper-left (photo_11!)
-    px(ctx, 40, 16, 76, 48, "#1c1f28");
-    px(ctx, 44, 20, 68, 40, "#2f3645");
-    pixelDisc(ctx, 78, 40, 14, 14, "#111", 2);
-    pixelDisc(ctx, 78, 40, 11, 11, "#fff", 2);
-    px(ctx, 77, 32, 2, 8, "#111");
-    px(ctx, 78, 39, 7, 2, "#111");
-
-    // Track perimeter + red-and-white team dugouts (photo_10!)
-    px(ctx, 0, 170, room.w, 46, "#8c8f96");
-    [110, 786].forEach((dx0) => {
-      px(ctx, dx0 - 2, 174, 188, 38, "#29181a");
-      px(ctx, dx0, 176, 184, 34, "#c8232c");
-      for (let dx = dx0 + 30; dx < dx0 + 170; dx += 52) px(ctx, dx, 176, 26, 34, "#f5f5f5");
-      px(ctx, dx0, 176, 184, 6, "rgba(255,255,255,0.22)");
-    });
-
-    // Lush Stadion Zvezda football pitch with mowed stripes
-    for (let gx = 0; gx < room.w; gx += 64) {
-      px(ctx, gx, 216, 64, room.h - 216, (gx / 64) % 2 === 0 ? "#42963a" : "#4ca343");
+      p(9, 164, 2, 60, "#b2c4cd");
+      for (const y of [161, 224]) {
+        art.line(ctx, 9, y + (y === 161 ? 4 : -3), 24, y, "#c5d6d7", 2);
+        p(22, y, 4, 3, "#fffdf1");
+      }
+      p(23, 162, 3, 65, "#b4c7cc");
+      p(24, 162, 2, 64, "#fffdf1");
+      ctx.restore();
     }
-    px(ctx, 48, 228, room.w - 96, 4, "#f5faf2");
-    px(ctx, 48, 228, 4, room.h - 270, "#f5faf2");
-    px(ctx, room.w - 52, 228, 4, room.h - 270, "#f5faf2");
-    px(ctx, 48, room.h - 46, room.w - 96, 4, "#f5faf2");
-    px(ctx, room.w / 2 - 2, 228, 4, room.h - 270, "#f5faf2");
-    pixelRing(ctx, room.w / 2, 386, 66, 44, 4, 4, "#f5faf2", 2);
-    px(ctx, 796, 294, 236, 4, "#f5faf2");
-    px(ctx, 796, 294, 4, 184, "#f5faf2");
-    px(ctx, 796, 474, 236, 4, "#f5faf2");
-    pixelDisc(ctx, 886, 386, 6, 4, "#f5faf2", 2);
-
-    // Goalposts right & left with crisp nets
-    [[1026, 1028], [26, 26]].forEach(([postX, netX]) => {
-      px(ctx, netX, 326, 26, 120, "rgba(255,255,255,0.22)");
-      for (let ny = 334; ny < 444; ny += 12) px(ctx, netX, ny, 26, 1, "rgba(255,255,255,0.4)");
-      px(ctx, postX, 322, 28, 6, "#ffffff");
-      px(ctx, postX, 444, 28, 6, "#ffffff");
-      px(ctx, postX === 26 ? 48 : 1026, 322, 6, 128, "#ffffff");
-    });
-
-    // Floodlight towers
-    [16, room.w - 36].forEach((tx) => {
-      px(ctx, tx, 20, 20, 190, "#38404d");
-      px(ctx, tx + 4, 24, 12, 18, "#fff7c9");
-    });
-
+    pixelDisc(ctx, 444, 198, 6, 2, "#16443395", 1);
+    art.football(ctx, 443, 192, 6);
     return c;
   }
 
@@ -3893,8 +3900,7 @@
     floorColor: "#42963a",
     bgColor: "#1a281d",
     labels: [
-      { x: 540, y: 92, text: "АМКАР — ПЕРМЬ", color: "#fff8f0", size: 16, outline: "#1f1216" },
-      { x: 886, y: 344, text: "ПЕНАЛЬТИ", color: "#ffe066", size: 12, outline: "#142616" },
+      { x: 540, y: 98, text: "АМКАР — ПЕРМЬ", color: "#fff8f0", size: 16, outline: "#1f1216" },
       { x: 540, y: 556, text: "▼ ВЫХОД", color: "#fff5e0", size: 12, outline: "#142616" },
     ],
     colliders: [
@@ -3906,31 +3912,20 @@
     ],
     interactables: [
       { id: "zv_exit", kind: "exit", x: 540, y: 544, radius: 60, badge: "ВЫХОД", title: "Выйти со стадиона «Звезда»", actionText: "ВЫЙТИ" },
+      { id: "zv_drill", kind: "drill", shortLabel: "ОБВОДКА", x: 540, y: 392, radius: 64, actionText: "ИГРАТЬ" },
       { id: "zv_penalty", kind: "perm_game", gameId: "zvezda_shot", shortLabel: "В ДЕВЯТКУ!", x: 886, y: 386, radius: 78, badge: "ПОЛЕ «ЗВЕЗДЫ»", title: "Пробить в девятку в форме «Амкара» #23!", actionText: "БИТЬ" },
-      { id: "zv_dugout", kind: "flavor", shortLabel: "СКАМЕЙКА", x: 204, y: 238, radius: 66, badge: "АМКАР ПЕРМЬ", title: "Посидеть у тренерской скамейки", text: "Красно-чёрная скамейка «Амкара». Отсюда слышно, как ревут трибуны на каждом голе!", actionText: "ОСМОТРЕТЬ" },
+      { id: "zv_dugout", kind: "flavor", who: "denis", shortLabel: "СКАМЕЙКА", x: 204, y: 238, radius: 66, badge: "АМКАР ПЕРМЬ", title: "Посидеть у тренерской скамейки", text: "Красно-чёрная скамейка «Амкара». Отсюда слышно, как ревут трибуны на каждом голе!", actionText: "ОСМОТРЕТЬ" },
       { id: "zv_calendar", kind: "calendar", shortLabel: "СЕНТЯБРЬ", x: 540, y: 256, monthIdx: 8, radius: 64, badge: "ПОБЕДНАЯ СЕРИЯ", title: "Открыть воспоминания сентября", actionText: "ОТКРЫТЬ" },
     ],
     drawBackground(ctx, t) {
       if (!zvezdaCanvas) zvezdaCanvas = buildZvezdaStatic(this);
       px(ctx, -320, -320, this.w + 640, this.h + 640, this.bgColor);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.scale(2, 2);
       ctx.drawImage(zvezdaCanvas, 0, 0);
-      const S = window.PixelSprites;
-      for (let i = 0; i < 10; i++) {
-        const fx = 160 + i * 82;
-        const hop = Math.round(Math.abs(Math.sin(t * 4.5 + i * 0.9)) * 4);
-        px(ctx, fx, 140 - hop, 10, 14, i % 2 === 0 ? "#c8232c" : "#1f1f26");
-        px(ctx, fx + 1, 132 - hop, 8, 8, "#f5cbb0");
-      }
-      if (S && S.drawCharacter) {
-        const dHop = Math.round(Math.abs(Math.sin(t * 6)) * 5);
-        S.drawCharacter(ctx, "dasha", 522, 108 - dHop, 1.9, 1, "winter", false, "down", { t });
-      }
-      pixelDisc(ctx, 886, 386, 7, 7, "#1a1c22", 2);
-      pixelDisc(ctx, 886, 386, 5, 5, "#ffffff", 2);
-    },
-    drawOverlay(ctx, t) {
-      const p = 0.88 + 0.12 * Math.sin(t * 2.2);
-      pixelLightPool(ctx, 540, 386, 220, 120, "255,248,214", 0.08 * p);
+      window.StadiumArt.flags(ctx, this.w / 2, t);
+      ctx.restore();
     },
   };
 
@@ -4194,12 +4189,6 @@
       px(ctx, 129, 206 - (14 - eq), 6, 8 + (14 - eq), "#ffe066");
       px(ctx, 138, 210 - Math.round(eq * 0.6), 6, 4 + Math.round(eq * 0.6), "#72efdd");
 
-      // Denis resting cleanly IN FRONT of the velvet couch (seated, NOT standing on backrest!)
-      if (window.PixelSprites && window.PixelSprites.drawSitLieCharacter) {
-        window.PixelSprites.drawSitLieCharacter(ctx, "denis", "sit", 816, 270, 2.0, "spring", t);
-      } else if (window.PixelSprites && window.PixelSprites.drawCharacter) {
-        window.PixelSprites.drawCharacter(ctx, "denis", 790, 232, 2.0, 0, "spring", true, "left", { t });
-      }
     },
     drawOverlay(ctx, t) {
       const p = 0.9 + 0.1 * Math.sin(t * 3);
@@ -4223,7 +4212,7 @@
       { id: "apt_twix", name: "Твикс", isCat: true, pts: [[246, 304], [430, 356], [568, 304], [326, 356]], speed: 36, quotes: ["Мяу! (Перевод: вы где были?! Погладьте меня и дайте влажный корм!)", "Мррр... мой диван с коричневым пледом самый уютный в Перми!", "Надеюсь, вы помните, что в КНБ лоток всегда достаётся Денису!"] },
     ],
     zvezda_stadium: [
-      { id: "zv_fan", name: "Болельщик «Амкара»", preset: "artem", mode: "winter", x: 344, y: 268, dir: "down", quotes: ["Денис, №23! Болельщики «Амкара» на месте — сегодня ждём пушку в девятку!"] },
+      { id: "zv_fan", name: "Болельщик «Амкара»", preset: "amkar_fan", mode: "winter", x: 344, y: 268, dir: "down", quotes: ["Денис, №23! Болельщики «Амкара» на месте — сегодня ждём пушку в девятку!"] },
     ],
     magnit: [
       { id: "k_1", name: "Максим", preset: "max", mode: "summer", pts: [[304, 198], [304, 340]], speed: 30, quotes: ["Чипсы прямо на гондоле, напитки в холодильнике слева!"] },
@@ -4255,6 +4244,7 @@
     const list = getInteriorNpcList(roomId);
     for (let i = 0; i < list.length; i++) {
       const n = list[i];
+      if (n.petTime > 0) n.petTime = Math.max(0, n.petTime - dt);
       if (n.fixed || !n.pts || n.pts.length < 2) { n.frame = 0; continue; }
       if (n.pause > 0) { n.pause -= dt; n.frame = 0; continue; }
       const target = n.pts[n.wp % n.pts.length];
@@ -4267,7 +4257,7 @@
         n.dir = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? "down" : "up") : (dx > 0 ? "right" : "left");
         n.walkDistance = (n.walkDistance + step) % 40;
         const stride = Math.floor(n.walkDistance / 10);
-        n.frame = stride === 0 ? 1 : (stride === 2 ? 2 : 0);
+        n.frame = n.isCat ? Math.floor(n.walkDistance / 5) % 4 : stride === 0 ? 1 : (stride === 2 ? 2 : 0);
       }
     }
   }
@@ -4281,7 +4271,7 @@
       return {
         y: fy,
         draw: (c) => {
-          if (n.isCat && S.drawPixelCat) S.drawPixelCat(c, fx, fy - 18, 2, t, { facingLeft: n.dir === "left" });
+          if (n.isCat && S.drawPixelCat) S.drawPixelCat(c, fx, fy, 2, t, { dir: n.dir, frame: n.frame, sit: n.pause > 0, petted: n.petTime > 0 });
           else if (S.drawNpcCharacter) S.drawNpcCharacter(c, n.preset, fx, fy, 2, n.frame, n.mode, n.dir);
         },
       };

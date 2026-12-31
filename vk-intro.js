@@ -362,10 +362,7 @@
     g.imageSmoothingEnabled = false;
     if (window.PixelSprites && typeof window.PixelSprites.drawPortrait16 === "function") {
       try {
-        const scratch = makeCanvas(20, 20);
-        const sctx = scratch.getContext("2d");
-        window.PixelSprites.drawPortrait16(sctx, { who: "denis", season: "winter" }, 0);
-        g.drawImage(scratch, 0, 0, 20, 20, 0, 0, canvas.width, canvas.height);
+        window.PixelSprites.drawPortrait16(g, { who: "denis", season: "winter" }, 0);
         return;
       } catch (_) {}
     }

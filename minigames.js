@@ -637,17 +637,20 @@
     }
   }
 
+  let gamePortrait;
   function drawActorPortraitBox(ctx, who, x, y, sz, borderCol, t) {
     pixelRectOutline(ctx, x, y, sz, sz, "#1e162e", borderCol || "#ffd070", "#0f0a17");
     const S = window.PixelSprites;
     if (S && typeof S.drawPortrait16 === "function") {
-      const pCanvas = document.createElement("canvas");
-      pCanvas.width = 16;
-      pCanvas.height = 16;
-      const pctx = pCanvas.getContext("2d");
+      if (!gamePortrait) {
+        gamePortrait = document.createElement("canvas");
+        gamePortrait.width = gamePortrait.height = 16;
+      }
+      const pctx = gamePortrait.getContext("2d");
       pctx.imageSmoothingEnabled = false;
       S.drawPortrait16(pctx, { who, expr: "happy" }, t || 0);
-      ctx.drawImage(pCanvas, x + 2, y + 2, sz - 4, sz - 4);
+      const inset = (sz - 32) / 2;
+      ctx.drawImage(gamePortrait, x + inset, y + inset, 32, 32);
       return;
     }
     // Crisp fallback portrait
@@ -1060,7 +1063,7 @@
   /* ---------- Mini-game 2: zvezda_shot (Стадион «Звезда»: «Попади в девятку!») ---------- */
   function setupZvezdaShot() {
     const st = {
-      phase: "aimX", // aimX | aimY | fly | result | done
+      phase: "aimX", // aimX | aimY | run | fly | result | done
       aimX: 0.5,
       aimXDir: 1,
       aimY: 0.5,
@@ -1076,10 +1079,12 @@
       targetX: VW / 2,
       targetY: 90,
       keeperX: VW / 2,
-      keeperDir: 1,
+      runT: 0,
+      results: [],
+      scored: false,
       keeperDive: 0,
       banner: "ПОПАДИ В ДЕВЯТКУ!",
-      sub: "Шаг 1: зафиксируй направление (ТАП / ПРОБЕЛ)",
+      sub: "",
       outcomeText: "",
       resultTimer: 0,
     };
@@ -1089,21 +1094,31 @@
     const goalR = 344;
     const goalT = 76;
     const goalB = 148;
+    const art = window.StadiumArt;
+    const poseAt = t => {
+      const landing = st.phase === "result" ? Math.max(0, 1 - st.resultTimer / 1.2) : 0;
+      const stretch = st.flyT * Math.max(0, 1 - landing * 2);
+      return art.keeperPose(st.keeperX, goalB, t, st.keeperDive, stretch, st.targetY);
+    };
+    const aimHint = window.matchMedia("(pointer: coarse)").matches
+      ? "Выбери направление касанием" : "Выбери направление — пробел";
+    st.sub = aimHint;
 
     const doKickAction = () => {
       if (st.phase === "aimX") {
         pgSfx("click", 0.16);
         st.phase = "aimY";
-        st.sub = "Шаг 2: высота удара — целься в угол!";
+        st.sub = "Выбери высоту и бей в угол!";
         updateBtn();
       } else if (st.phase === "aimY") {
-        pgSfx("whoosh", 0.2);
         st.targetX = goalL + st.aimX * (goalR - goalL);
         st.targetY = goalT + (1 - st.aimY) * (goalB - goalT);
         st.flyT = 0;
-        st.phase = "fly";
-        // Keeper dives toward middle-ish or random corner so top bins beat him!
-        st.keeperDive = st.targetX > VW / 2 + 26 ? (Math.random() < 0.6 ? 1 : -1) : (st.targetX < VW / 2 - 26 ? (Math.random() < 0.6 ? -1 : 1) : 0);
+        st.runT = 0;
+        st.phase = "run";
+        st.sub = "Денис бьёт по воротам!";
+        const offset = st.targetX - VW / 2;
+        st.keeperDive = Math.abs(offset) <= 26 ? 0 : Math.sign(offset) * (Math.random() < .6 ? 1 : -1);
         updateBtn();
       } else if (st.phase === "done") {
         finishPermGame({ won: st.goals >= 2, goals: st.goals, topBins: st.topBins, shots: st.maxShots });
@@ -1126,6 +1141,7 @@
       }
     };
 
+    PG.onCanvasTap = doKickAction;
     PG.onKey = (code) => {
       if (code === "Space" || code === "Enter") doKickAction();
     };
@@ -1140,23 +1156,32 @@
         st.aimY += st.aimYDir * dt * 1.35;
         if (st.aimY >= 1) { st.aimY = 1; st.aimYDir = -1; }
         if (st.aimY <= 0) { st.aimY = 0; st.aimYDir = 1; }
-        st.keeperX = VW / 2 + Math.sin(PG.t * 2.5) * 40;
+        st.keeperX = VW / 2 + Math.sin(PG.t * 2.2) * 34;
+      } else if (st.phase === "run") {
+        st.runT = Math.min(1, st.runT + dt * 3);
+        if (st.runT === 1) {
+          st.phase = "fly";
+          pgSfx("whoosh", 0.2);
+        }
       } else if (st.phase === "fly") {
-        st.flyT += dt * 1.9;
+        const prev = st.flyT;
+        st.flyT = Math.min(1, st.flyT + dt * 1.9);
         const p = Math.min(1, st.flyT);
         const arc = Math.sin(p * Math.PI) * 36;
         st.ballX = VW / 2 + (st.targetX - VW / 2) * p;
         st.ballY = 222 + (st.targetY - 222) * p - arc;
         st.ballScale = 1 - p * 0.45;
-        st.keeperX += st.keeperDive * dt * 88;
+        st.keeperX += st.keeperDive * (st.flyT - prev) * 45;
         st.keeperX = Math.max(goalL + 22, Math.min(goalR - 22, st.keeperX));
         if (p >= 1) {
           st.shots += 1;
           const isTopLeft = st.targetX < goalL + 48 && st.targetY < goalT + 28;
           const isTopRight = st.targetX > goalR - 48 && st.targetY < goalT + 28;
           const isTopBin = isTopLeft || isTopRight;
-          const saved = !isTopBin && Math.abs(st.targetX - st.keeperX) < 26 && st.targetY > goalT + 14;
+          const saved = art.keeperTouches(poseAt(PG.t), st.ballX, st.ballY, Math.round(10 * st.ballScale));
           const post = st.targetX < goalL + 6 || st.targetX > goalR - 6 || st.targetY < goalT + 4;
+          st.scored = !post && !saved;
+          st.results.push(st.scored);
           if (post) {
             pgSfx("action_miss", 0.2);
             st.outcomeText = "ШТАНГА! ПОЧТИ!";
@@ -1181,150 +1206,153 @@
         }
       } else if (st.phase === "result") {
         st.resultTimer -= dt;
+        // The ball drops inside the net or rebounds out onto the pitch.
+        const u = Math.min(1, (1.2 - st.resultTimer) / .66);
+        const toY = st.scored ? goalB - 7 : goalB + 36;
+        st.ballY = st.targetY + (toY - st.targetY) * u * u - (st.scored ? 0 : 14 * Math.sin(u * Math.PI));
+        st.ballX = st.targetX + (st.scored ? 4 : 30) * Math.sign(VW / 2 - st.targetX) * u;
+        st.ballScale = .55 + (st.scored ? 0 : .18 * u);
+        if (st.resultTimer < .6) {
+          const center = VW / 2 + Math.sin(PG.t * 2.2) * 34;
+          st.keeperX += (center - st.keeperX) * Math.min(1, dt * 10);
+        }
         if (st.resultTimer <= 0) {
           st.ballX = VW / 2;
           st.ballY = 222;
           st.ballScale = 1;
           st.keeperDive = 0;
+          st.flyT = 0;
+          st.keeperX = VW / 2;
           if (st.shots >= st.maxShots) {
             st.phase = "done";
-            st.banner = st.goals >= 3 ? "ДЕНИС #23 — ГЕРОЙ «ЗВЕЗДЫ»!" : "ОТЛИЧНАЯ РАЗМИНКА!";
-            st.sub = `Итог: ${st.goals} голов из ${st.maxShots} · девяток: ${st.topBins}`;
+            st.banner = st.goals >= 2 ? "ДЕНИС #23 — ГЕРОЙ «ЗВЕЗДЫ»!" : "ОТЛИЧНАЯ РАЗМИНКА!";
+            st.sub = `Забито ${st.goals} из ${st.maxShots} · В девятку — ${st.topBins}`;
           } else {
             st.phase = "aimX";
             st.banner = `УДАР ${st.shots + 1} ИЗ ${st.maxShots}`;
-            st.sub = "Фиксируй направление (ТАП / ПРОБЕЛ)";
+            st.sub = aimHint;
           }
           updateBtn();
         }
       }
     };
 
-    const drawPixelKeeper = (ctx, kx, ky, dive, t) => {
-      const tilt = dive * 8;
-      // Boots & legs
-      px(ctx, kx - 6, ky + 14, 5, 10, "#1d2028");
-      px(ctx, kx + 1, ky + 14, 5, 10, "#1d2028");
-      px(ctx, kx - 7, ky + 22, 6, 4, "#2c313d");
-      px(ctx, kx + 1, ky + 22, 6, 4, "#2c313d");
-      // Shorts
-      px(ctx, kx - 8, ky + 6, 16, 10, "#1a1c22");
-      // Yellow-green keeper jersey
-      px(ctx, kx - 9, ky - 10, 18, 18, "#182b1d");
-      px(ctx, kx - 8, ky - 9, 16, 16, "#38b86a");
-      px(ctx, kx - 6, ky - 8, 12, 4, "#74f0a0");
-      // Head + hair + eyes
-      px(ctx, kx - 6, ky - 21, 12, 12, "#241914");
-      px(ctx, kx - 5, ky - 19, 10, 9, "#f5cbb0");
-      px(ctx, kx - 5, ky - 21, 10, 4, "#593e2e");
-      px(ctx, kx - 3, ky - 15, 2, 2, "#1c1c24");
-      px(ctx, kx + 1, ky - 15, 2, 2, "#1c1c24");
-      // Outstretched gloves
-      const armBob = Math.round(Math.sin(t * 7) * 2);
-      px(ctx, kx - 18 + Math.min(0, tilt), ky - 8 + armBob, 10, 5, "#38b86a");
-      px(ctx, kx - 22 + Math.min(0, tilt), ky - 10 + armBob, 6, 8, "#fff2e6");
-      px(ctx, kx + 8 + Math.max(0, tilt), ky - 8 - armBob, 10, 5, "#38b86a");
-      px(ctx, kx + 16 + Math.max(0, tilt), ky - 10 - armBob, 6, 8, "#fff2e6");
-    };
+    const field = art.makeScene(VW, VH, true);
+    const g = field.getContext("2d");
+    const chalk = "#e5efd7";
+    // The lines open towards the player. Goal depth is behind the posts.
+    px(g, 0, goalB - 2, VW, 3, chalk);
+    for (const sign of [-1, 1]) {
+      const x = VW / 2 + sign * 145;
+      art.line(g, x, goalB, x + sign * 55, 206, chalk, 3);
+      art.line(g, VW / 2 + sign * 77, 149, VW / 2 + sign * 91, 166, chalk, 2);
+    }
+    px(g, 149, 166, 184, 2, chalk);
+    px(g, 40, 206, 403, 3, chalk);
+    pixelDisc(g, 240, 233, 9, 3, chalk, 1);
+
+    const w = goalR - goalL;
+    px(g, goalL, goalT, w, goalB - goalT, "#142d3e61");
+    px(g, goalL + 10, goalT + 6, w - 20, goalB - goalT - 16, "#142d3e44");
+    for (let x = goalL + 11; x < goalR - 8; x += 8) {
+      const lean = Math.round((x - VW / 2) * .1);
+      art.line(g, x, goalT + 6, x + lean, goalT, "#cadde5ae");
+      px(g, x, goalT + 6, 1, goalB - goalT - 16, "#e1eee582");
+    }
+    for (let y = goalT + 6; y <= goalB - 10; y += 7) {
+      px(g, goalL + 10, y, w - 20, 1, "#e6f4f373");
+      const slope = Math.round((y - goalT - 26) * .3);
+      art.line(g, goalL + 10, y, goalL, y + slope, "#dce6e99f");
+      art.line(g, goalR - 10, y, goalR, y + slope, "#dce6e99f");
+    }
+    for (const x of [goalL, goalR]) {
+      const innerX = x === goalL ? x + 10 : x - 10;
+      px(g, innerX, goalT + 6, 2, goalB - goalT - 16, "#91b5bd");
+      art.line(g, innerX, goalB - 10, x, goalB - 1, "#abc6cc", 2);
+      px(g, x - 3, goalT - 3, 7, goalB - goalT + 6, "#25354a");
+      px(g, x - 2, goalT, 5, goalB - goalT + 2, "#c2d6dc");
+      px(g, x - 2, goalT, 3, goalB - goalT + 2, "#fffdf1");
+    }
+    px(g, goalL - 3, goalT - 4, w + 7, 7, "#25354a");
+    px(g, goalL - 2, goalT - 3, w + 5, 5, "#bbd0d5");
+    px(g, goalL - 2, goalT - 3, w + 5, 3, "#fffdf1");
+
+    function drawTargets(ctx, t) {
+      const pulse = Math.sin(t * 5) > 0;
+      for (const x of [goalL + 22, goalR - 22]) {
+        const y = goalT + 17;
+        pixelDisc(ctx, x, y, 14, 14, "#ffbd312e", 1);
+        for (let a = 0; a < 56; a++) {
+          const angle = a * Math.PI / 28;
+          const u = x + Math.round(11 * Math.cos(angle));
+          const v = y + Math.round(11 * Math.sin(angle));
+          px(ctx, u - 1, v - 1, 2, 2, (Math.floor(a / 7) + pulse) % 2 ? "#fff3ad" : "#ffbc32");
+        }
+        px(ctx, x - 3, y - 1, 6, 2, "#ff7952");
+        px(ctx, x - 1, y - 3, 2, 6, "#ff7952");
+        px(ctx, x - 1, y - 1, 2, 2, "#fff9e8");
+      }
+    }
+
+    function drawStriker(ctx, t) {
+      const running = st.phase === "run";
+      const shot = st.phase === "fly" || st.phase === "result";
+      const approach = running ? st.runT : shot ? 1 : 0;
+      const x = Math.round(176 + 43 * approach);
+      const y = Math.round(236 - 5 * approach);
+      const frame = running ? Math.floor(approach * 6) % 4 : 0;
+      const kick = shot && st.flyT < .44;
+      pixelDisc(ctx, x + 2, y + 1, 18, 4, "#183a386e", 1);
+      window.PixelSprites.drawCharacter(ctx, "denis", x - 16, y - 46, 2, frame, "amkar", false, "up", {
+        t, outfit: "amkar", pose: kick ? "kick" : st.phase === "result" && st.scored ? "cheer" : "",
+      });
+    }
 
     PG.render = (ctx, t) => {
-      // Crisp sky + textured Perm apartments behind stands (photo_10 inspired)
-      px(ctx, 0, 0, VW, 52, "#5282bd");
-      px(ctx, 0, 24, VW, 28, "#7eaddc");
-      [[30, 14, 48, 38, "#9e8e85"], [212, 8, 56, 44, "#cfd4dc"], [378, 12, 62, 40, "#a15842"]].forEach(([bx, by, bw, bh, bc]) => {
-        px(ctx, bx, by, bw, bh, bc);
-        for (let wy = by + 6; wy < by + bh - 6; wy += 9) {
-          for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
-            px(ctx, wx, wy, 5, 5, "rgba(255,244,200,0.45)");
-          }
-        }
-      });
-      // Stadium floodlight towers left & right
-      [14, VW - 26].forEach((tx) => {
-        px(ctx, tx, 8, 12, 44, "#2c3442");
-        px(ctx, tx - 4, 4, 20, 10, "#1c212c");
-        px(ctx, tx - 2, 6, 16, 6, Math.sin(t * 2.4) > -0.5 ? "#fff7c9" : "#ffe082");
-        pixelDisc(ctx, tx + 6, 9, 14, 10, "rgba(255,244,180,0.18)", 2);
-      });
-
-      // Red-black-white «АМКАР ПЕРМЬ» stands + crowd dots!
-      px(ctx, 0, 46, VW, 42, "#dfe3e8");
-      for (let sy = 50; sy < 86; sy += 6) px(ctx, 0, sy, VW, 2, "#b5bdc7");
-      px(ctx, 38, 56, 152, 8, "#c8232c");
-      px(ctx, 56, 66, 130, 6, "#1f1f26");
-      px(ctx, 290, 56, 152, 8, "#c8232c");
-      px(ctx, 296, 66, 130, 6, "#1f1f26");
-      // Animated cheering crowd pixels along stands
-      for (let ci = 0; ci < 26; ci++) {
-        const cx0 = 16 + ci * 18;
-        const hop = Math.round(Math.abs(Math.sin(t * 5 + ci * 0.7)) * 2);
-        const scarf = ci % 3 === 0 ? "#c8232c" : (ci % 3 === 1 ? "#1f1f26" : "#fff5e6");
-        px(ctx, cx0, 74 - hop, 5, 5, scarf);
-        px(ctx, cx0 + 1, 70 - hop, 3, 4, "#f0c8a8");
-      }
-      drawCrispText(ctx, "АМКАР   ПЕРМЬ", VW / 2, 54, 8, { col: "#fff6ee", out: "#1e1624" });
-
-      // Lush green Stadion Zvezda pitch with white markings
-      px(ctx, 0, 88, VW, VH - 88, "#3e8e38");
-      for (let gy = 88; gy < VH; gy += 16) px(ctx, 0, gy, VW, 8, "#479c40");
-      px(ctx, 84, 146, VW - 168, 3, "#f2f7f0");
-      px(ctx, 84, 146, 3, 98, "#f2f7f0");
-      px(ctx, VW - 87, 146, 3, 98, "#f2f7f0");
-
-      // Goal net + white posts
-      px(ctx, goalL, goalT, goalR - goalL, goalB - goalT, "rgba(25,35,40,0.32)");
-      for (let nx = goalL; nx <= goalR; nx += 12) px(ctx, nx, goalT, 1, goalB - goalT, "rgba(245,250,255,0.42)");
-      for (let ny = goalT; ny <= goalB; ny += 10) px(ctx, goalL, ny, goalR - goalL, 1, "rgba(245,250,255,0.42)");
-
-      // Crisp open glowing target rings («девятка»!) — NOT solid yellow boxes
-      const gPulse = Math.sin(t * 7) > 0 ? "#fff8c2" : "#ffd040";
-      [[goalL + 22, goalT + 17], [goalR - 22, goalT + 17]].forEach(([rx0, ry0]) => {
-        pixelDisc(ctx, rx0, ry0, 14, 12, "rgba(255,212,64,0.18)", 2);
-        // Outer ring
-        for (let a = 0; a < 16; a++) {
-          const ang = (a / 16) * Math.PI * 2;
-          px(ctx, Math.round(rx0 + Math.cos(ang) * 12) - 1, Math.round(ry0 + Math.sin(ang) * 10) - 1, 3, 3, gPulse);
-        }
-        // Inner ring + bullseye glint
-        for (let a = 0; a < 8; a++) {
-          const ang = (a / 8) * Math.PI * 2;
-          px(ctx, Math.round(rx0 + Math.cos(ang) * 6), Math.round(ry0 + Math.sin(ang) * 5), 2, 2, "#ff6b6b");
-        }
-        px(ctx, rx0 - 1, ry0 - 1, 3, 3, "#ffffff");
-      });
-      // Posts
-      px(ctx, goalL - 4, goalT - 4, goalR - goalL + 8, 6, "#1f2530");
-      px(ctx, goalL - 2, goalT - 2, goalR - goalL + 4, 4, "#ffffff");
-      px(ctx, goalL - 4, goalT - 4, 6, goalB - goalT + 6, "#1f2530");
-      px(ctx, goalL - 2, goalT - 2, 4, goalB - goalT + 4, "#ffffff");
-      px(ctx, goalR - 2, goalT - 4, 6, goalB - goalT + 6, "#1f2530");
-      px(ctx, goalR, goalT - 2, 4, goalB - goalT + 4, "#ffffff");
-
-      // Animated pixel goalkeeper!
-      drawPixelKeeper(ctx, Math.round(st.keeperX), goalB - 24, st.keeperDive, t);
-
-      // Aim reticle
-      if (st.phase === "aimX" || st.phase === "aimY") {
-        const ax = Math.round(goalL + st.aimX * (goalR - goalL));
+      ctx.drawImage(field, 0, 0);
+      art.flags(ctx, VW, t);
+      drawCrispText(ctx, "АМКАР  ПЕРМЬ", VW / 2, 45, 8, { col: "#fff3d4", maxW: 86 });
+      const aiming = st.phase === "aimX" || st.phase === "aimY";
+      if (aiming) drawTargets(ctx, t);
+      // Once the ball has crossed the line it drops behind the keeper.
+      const inNet = st.phase === "result" && st.scored;
+      if (!inNet) art.drawKeeper(ctx, poseAt(t), goalB);
+      if (aiming) {
+        const ax = Math.round(goalL + st.aimX * w);
         const ay = Math.round(st.phase === "aimX" ? (goalT + goalB) / 2 : goalT + (1 - st.aimY) * (goalB - goalT));
-        px(ctx, ax - 10, ay - 2, 20, 4, "#14101c");
-        px(ctx, ax - 2, ay - 10, 4, 20, "#14101c");
-        px(ctx, ax - 8, ay - 1, 16, 2, "#ffe066");
-        px(ctx, ax - 1, ay - 8, 2, 16, "#ffe066");
+        for (const side of [-1, 1]) {
+          const s = side < 0 ? -10 : 3;
+          px(ctx, ax + s, ay - 2, 8, 5, "#17122a");
+          px(ctx, ax - 2, ay + s, 5, 8, "#17122a");
+          px(ctx, ax + s + 1, ay - 1, 6, 3, "#ffdf43");
+          px(ctx, ax - 1, ay + s + 1, 3, 6, "#ffdf43");
+        }
+        px(ctx, ax, ay, 1, 1, "#fffbd5");
       }
 
-      // Football ball with shadow
-      const br = Math.max(4, Math.round(10 * st.ballScale));
-      pixelDisc(ctx, st.ballX, st.ballY + br + 4, br, Math.max(2, Math.round(br * 0.35)), "rgba(12,24,14,0.4)", 2);
-      pixelDisc(ctx, st.ballX, st.ballY, br, br, "#1a1c22", 2);
-      pixelDisc(ctx, st.ballX, st.ballY, Math.max(2, br - 2), Math.max(2, br - 2), "#f5f7fa", 2);
-      px(ctx, Math.round(st.ballX - 2), Math.round(st.ballY - 2), 4, 4, "#1a1c22");
+      drawStriker(ctx, t);
+      const radius = Math.max(5, Math.round(10 * st.ballScale));
+      const flight = st.phase === "fly" || st.phase === "result" ? Math.min(1, st.flyT) : 0;
+      const rebound = st.phase === "result" && !st.scored ? Math.min(1, (1.2 - st.resultTimer) / .66) : 0;
+      pixelDisc(ctx, st.ballX, 233 - flight * 85 + rebound * 42, radius + 1, 2, "#18393077", 1);
+      art.football(ctx, Math.round(st.ballX), Math.round(st.ballY), radius, Math.floor(flight * 8));
 
-      // Header & scoreboard
-      pixelRectOutline(ctx, 48, 8, VW - 96, 28, "#1b1426", "#c8232c", "#0c0812");
-      drawCrispText(ctx, st.banner, VW / 2, 14, 16, { col: "#fff6dc", maxW: VW - 110 });
-      drawCrispText(ctx, `УДАР ${Math.min(st.maxShots, st.shots + (st.phase === "done" ? 0 : 1))}/${st.maxShots} · ГОЛЫ: ${st.goals}`, 98, 240, 8, { col: "#ffe066" });
-      drawCrispText(ctx, st.sub, VW / 2, 246, 8, { col: "#e6fff0", maxW: VW - 160 });
+      if (inNet) art.drawKeeper(ctx, poseAt(t), goalB);
+
+      // Keep the five attempts and score on a single baseline, apart from the instructions.
+      pixelRectOutline(ctx, 71, 5, VW - 142, 25, "#21192e", "#c82942", "#141127");
+      drawCrispText(ctx, st.banner, VW / 2, 10, 16, { col: "#fff6dc", maxW: VW - 158 });
+      px(ctx, 0, 243, VW, 27, "#19162b");
+      px(ctx, 0, 243, VW, 2, "#a42a43");
+      const shotNo = Math.min(st.maxShots, st.shots + (st.phase === "result" || st.phase === "done" ? 0 : 1));
+      drawCrispText(ctx, `УДАР ${shotNo}/${st.maxShots}`, 14, 253, 8, { col: "#fff6dc", align: "left" });
+      for (let i = 0; i < st.maxShots; i++) {
+        const x = 70 + 11 * i;
+        px(ctx, x, 254, 7, 7, i < st.shots ? (st.results[i] ? "#6de3a1" : "#f65667") : "#5c5872");
+        if (i >= st.shots) px(ctx, x + 1, 255, 5, 5, "#211e35");
+      }
+      drawCrispText(ctx, st.sub, 260, 253, 8, { col: "#f1f2eb", maxW: 246 });
+      drawCrispText(ctx, `ГОЛЫ  ${st.goals}`, VW - 14, 253, 8, { col: "#ffe066", align: "right" });
     };
 
     updateBtn();
@@ -1887,7 +1915,7 @@
       if (typeof PG.onKey === "function") {
         e.preventDefault();
         e.stopPropagation();
-        PG.onKey(e.code || e.key);
+        if (!e.repeat || PG.gameId !== "zvezda_shot") PG.onKey(e.code || e.key);
       }
     };
 

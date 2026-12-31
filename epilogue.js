@@ -104,9 +104,7 @@
     const o = opts || {};
     const S = window.PixelSprites;
     if (S && typeof S.drawTwix === "function") {
-      // At s=2, drawTwix draws ~16x16*2 = 32px tall with paws near y+24
-      disc(g, cx, footY, 10, 3, "rgba(18,12,20,0.32)", 1);
-      S.drawTwix(g, Math.round(cx - 16), Math.round(footY - 26), 1.6, t, o);
+      S.drawTwix(g, Math.round(cx), Math.round(footY), 2, t, o);
       return;
     }
     const x = Math.round(cx);
@@ -217,9 +215,8 @@
   function drawHeroSprite(g, who, cx, footY, scale, frame, season, flipX, dir, t) {
     const S = window.PixelSprites;
     if (S && typeof S.drawCharacter === "function") {
-      // Foot baseline sits nicely at y + 29*scale
-      const sx = Math.round(cx - 16 * scale);
-      const sy = Math.round(footY - 29 * scale);
+      const sx = Math.round(cx - 8 * scale);
+      const sy = Math.round(footY - 23 * scale);
       disc(g, cx, footY, Math.round(9 * scale / 2), 3, "rgba(18,10,24,0.34)", 1);
       S.drawCharacter(g, who, sx, sy, scale, frame || 0, season || "proposal", Boolean(flipX), dir || "down", { t });
       return true;
@@ -473,7 +470,7 @@
 
     drawHeroSprite(g, "denis", 206, 224, 2.0, 0, "winter", false, "right", t);
     drawHeroSprite(g, "dasha", 236, 224, 2.0, 0, "winter", true, "left", t);
-    drawTwixGrounded(g, 276, 224, t, { facingLeft: true });
+    drawTwixGrounded(g, 276, 224, t, { pose: "sit" });
     drawHeart(g, 215, 152 + Math.round(Math.sin(t * 3.8) * 3), 2, "#ff4d6d", "#ffd6e6", "#b81d48");
 
     for (let i = 0; i < 28; i++) {
@@ -535,7 +532,7 @@
     drawHeroSprite(g, "dasha", 236, 216, 1.9, 0, "winter", true, "down", t);
 
     // Grounded Twix curled comfortably on the cozy rug RIGHT next to the couple (NEVER floating in window!)
-    drawTwixGrounded(g, 294, 222, t, { facingLeft: true });
+    drawTwixGrounded(g, 294, 222, t, { pose: "loaf" });
 
     // Wooden coffee table + 2 steaming mugs of lemon tea (cleanly above dock band!)
     px(g, 188, 222, 76, 20, "#3b2316");
@@ -591,7 +588,7 @@
     const walkFrame = (Math.floor(t * 6) % 4) + 1;
     drawHeroSprite(g, "denis", pxPos, 218, 2.0, walkFrame, "spring", false, "right", t);
     drawHeroSprite(g, "dasha", pxPos + 32, 218, 2.0, walkFrame, "spring", false, "right", t);
-    drawTwixGrounded(g, pxPos + 72, 220, t, { facingLeft: false });
+    drawTwixGrounded(g, pxPos + 72, 220, t, { dir: "right", moving: true });
 
     for (let i = 0; i < 6; i++) {
       const hy = 152 - (((t * 16) + i * 26) % 108);

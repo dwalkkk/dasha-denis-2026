@@ -114,6 +114,18 @@
     return "winter";
   }
 
+  // Winter stays on the map. Only the September–November memories
+  // have local showers, with a soft transition back to snow.
+  const autumnChests = CHEST_COORDS.slice(8, 11);
+  function rainWeight(x, y, season, feather = 160) {
+    let nearest = Infinity;
+    for (const c of autumnChests) {
+      nearest = Math.min(nearest, (x-c.x)**2 + (y-c.y)**2);
+    }
+    const u = clamp(.5 + (330 - Math.sqrt(nearest)) / (2 * feather), 0, 1);
+    return u*u*(3-2*u);
+  }
+
   function districtAt(wx, wy) {
     const x = typeof wx === "number" ? wx : START_POS.x;
     const y = typeof wy === "number" ? wy : START_POS.y;
@@ -1594,7 +1606,6 @@
         place: "Пермь · уютная квартира с Твикс",
         actionText: "Войти",
         x: 520, y: 920,
-        doorX: 520, doorY: 1020,
         col: [-140, -84, 156, 0],
         labelOffY: 238,
       },
@@ -1606,7 +1617,6 @@
         place: "ФК «Амкар Пермь» · поле",
         actionText: "Войти",
         x: 1360, y: 780,
-        doorX: 1360, doorY: 940,
         col: [-188, -94, 206, 0],
         labelOffY: 244,
       },
@@ -1618,7 +1628,6 @@
         place: "Снеки, напитки и корм для Твикс",
         actionText: "Зайти",
         x: 2440, y: 860,
-        doorX: 2440, doorY: 960,
         col: [-126, -78, 136, 0],
         labelOffY: 222,
       },
@@ -1630,7 +1639,6 @@
         place: "Свежие булочки и запеканка",
         actionText: "Зайти",
         x: 2780, y: 860,
-        doorX: 2780, doorY: 960,
         col: [-120, -78, 128, 0],
         labelOffY: 222,
       },
@@ -1642,7 +1650,6 @@
         place: "5 часов PREMIUM · CS2",
         actionText: "Войти",
         x: 3260, y: 900,
-        doorX: 3260, doorY: 1010,
         col: [-138, -82, 152, 0],
         labelOffY: 228,
       },
@@ -1654,7 +1661,6 @@
         place: "Танцевальная студия Даши",
         actionText: "Войти",
         x: 680, y: 1700,
-        doorX: 680, doorY: 1810,
         col: [-140, -82, 156, 0],
         labelOffY: 228,
       },
@@ -1666,13 +1672,16 @@
         place: "Фитнес-зал и Вкусно — и точка",
         actionText: "Войти",
         x: 3180, y: 1700,
-        doorX: 3180, doorY: 1825,
         col: [-166, -88, 184, 0],
         labelOffY: 262,
       },
     ];
 
     buildings.forEach((b) => {
+      const door = window.PixelSprites.buildingDoor(b.landmark);
+      const doorX = b.x + (door.dx + door.dw / 2) * 3;
+      const doorY = b.y + 14; // foot clearance in front of the solid facade
+
       spots.push({
         id: b.id,
         kind: "building",
@@ -1682,11 +1691,10 @@
         place: b.place,
         x: b.x,
         y: b.y,
-        doorX: b.doorX,
-        doorY: b.doorY,
+        doorX, doorY,
         s: b.monthIdx * 1000,
         actionText: b.actionText,
-        radius: 82,
+        radius: Math.max(38, door.dw * 1.5 + 12),
         labelOffY: b.labelOffY,
       });
       obstacles.push({
@@ -1697,7 +1705,7 @@
         kind: "building",
       });
       reserved.push({ x: b.x, y: b.y - 30, r: 195 });
-      reserved.push({ x: b.doorX, y: b.doorY + 42, r: 115 });
+      reserved.push({ x: doorX, y: doorY + 42, r: 115 });
     });
 
     // 3. Главная Новогодняя ёлка на Эспланаде (финальные ворота!)
@@ -2044,6 +2052,10 @@
     }
     pctx.restore();
 
+    const rainLevel = o.rainLevel || 0;
+    window.WorldWind?.puddles(pctx, snapCamX, snapCamY, vw, vh, t, rainLevel,
+      seasonAt, isWaterAt, quietWeather?.matches, rainWeight);
+
     // 1б. Живое мерцание кристаллов льда на замёрзшей Каме
     if (snapCamY < KAMA_ICE_Y && !quietWeather?.matches) {
       pctx.fillStyle = "rgba(255, 255, 255, 0.85)";
@@ -2115,7 +2127,7 @@
           draw: (c) => drawChestSafe(c, sp, isOpen, isGlow, t),
         });
       } else if (sp.kind === "building") {
-        const doorGlow = { x: sp.doorX, y: sp.y + 14, rx: 72, ry: 38, power: 0.78 };
+        const doorGlow = { x: sp.doorX, y: sp.doorY, rx: 72, ry: 38, power: 0.78 };
         pairWarmth = Math.max(pairWarmth, drawWarmSource(pctx, doorGlow, couple?.revealAnchors));
         const doorAnim = (o.openDoor && o.openDoor.id === sp.id) ? o.openDoor.progress : 0;
         renderList.push({
@@ -2214,14 +2226,13 @@
                 S.drawPixelCat(c, bx, by, 2.1, t, {
                   variant: "twix",
                   dir: n.dir,
-                  moving: n.frame !== 0,
-                  phase: t * 9,
+                  frame: n.frame, sit: n.pause > 0, petted: n.petTime > 0,
                 });
               } else {
                 drawTwixFallback(c, bx, by, 2.1, t, n.frame !== 0);
               }
-              if (Math.sin(t * 1.4) > 0.65 && S && S.drawPixelHeart) {
-                S.drawPixelHeart(c, bx - 6, by - 36 + Math.round(Math.sin(t * 4) * 2), 1.6, "#ff7aa2", "#fff0f4");
+              if (!(n.petTime > 0) && Math.sin(t * 1.4) > 0.65 && S && S.drawPixelHeart) {
+                S.drawPixelHeart(c, bx - 6, by - 54 + Math.round(Math.sin(t * 4) * 2), 2, "#ff7aa2", "#fff0f4");
               }
               return;
             }
@@ -2258,6 +2269,8 @@
 
     if (window.WorldWind && window.WorldWind.draw) {
       window.WorldWind.draw(pctx, snapCamX, snapCamY, vw, vh, t, seasonAt, sceneWindCalm || o.weatherStep === 4);
+      window.WorldWind.drops(pctx, snapCamX, snapCamY, vw, vh, t, rainLevel,
+        seasonAt, o.weatherStep || 1, sceneWindCalm, rainWeight);
     }
 
     pctx.restore();
@@ -2443,6 +2456,8 @@
     if (quietWeather?.matches) return;
     const camPar = 0.00024;
     const weatherStep = Math.max(1, (o && o.weatherStep) || 1);
+    ctx.save();
+    const snowAlpha = ctx.globalAlpha;
     WEATHER.forEach((p, wIdx) => {
       if (weatherStep > 1 && (wIdx % weatherStep !== 0)) return;
       const closeSnow = p.layer === 2;
@@ -2453,6 +2468,7 @@
       const fy = ((((p.y - snapCamY * camPar * parScale + t * fall) % 1) + 1) % 1);
       const sx = Math.round((fx * vw) / 2) * 2;
       const sy = Math.round((fy * vh) / 2) * 2;
+      if (o.rainLevel) ctx.globalAlpha = snowAlpha * (1 - o.rainLevel * rainWeight(snapCamX+sx, snapCamY+sy));
       if (p.layer === 0) {
         ctx.fillStyle = "rgba(216, 232, 252, 0.52)";
         ctx.fillRect(sx, sy, 2, 2);
@@ -2469,6 +2485,7 @@
         ctx.fillRect(sx, sy, 2, 2);
       }
     });
+    ctx.restore();
   }
 
   /* -------------------- Пиксельная мини-карта Зимней Перми -------------------- */
@@ -2718,6 +2735,7 @@
       // Кошечка Твикс — гуляет во дворике у квартиры (580, 1090) ±80px!
       {
         id: "twix-outdoor",
+        isCat: true,
         name: "Твикс",
         preset: "twix",
         pts: [[505, 1084], [655, 1094], [585, 1112], [535, 1068]],
@@ -2910,6 +2928,7 @@
     const stepDt = Math.min(0.1, Math.max(0, dt || 0));
     for (let i = 0; i < worldNpcs.length; i++) {
       const n = worldNpcs[i];
+      if (n.petTime > 0) n.petTime = Math.max(0, n.petTime - stepDt);
       if (n.pts && n.pts.length >= 2) {
         if (n.pause > 0) {
           n.pause -= stepDt;
@@ -2930,7 +2949,7 @@
             n.dir = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? "down" : "up") : (dx > 0 ? "right" : "left");
             n.walkDistance = ((n.walkDistance || 0) + mv) % 44;
             const stride = Math.floor(n.walkDistance / 11);
-            n.frame = stride === 0 ? 1 : (stride === 2 ? 2 : 0);
+            n.frame = n.isCat ? Math.floor(n.walkDistance / 5.5) % 4 : stride === 0 ? 1 : (stride === 2 ? 2 : 0);
           }
         }
       } else {
@@ -3063,7 +3082,7 @@
     sAtX,
     nearestS,
     monthAt,
-    seasonAt,
+    seasonAt, rainWeight,
     districtAt,
     roadTypeAt,
     isRoadAt,

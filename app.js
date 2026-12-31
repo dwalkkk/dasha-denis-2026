@@ -353,6 +353,18 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.meta && Array.isArray(parsed.months) && parsed.months.length === 12) {
+          // Old offline editor snapshots included the entire previous gift.
+          // Refresh untouched defaults without discarding personal edits or media.
+          if (parsed.meta.subtitle === "Пермь · игра о нашем 2026") parsed.meta.subtitle = BASE_DATA.meta.subtitle;
+          if (parsed.meta.finaleTitle === "С Новым 2027 годом, моя любимая!") parsed.meta.finaleTitle = BASE_DATA.meta.finaleTitle;
+          const oldLetter = parsed.meta.finaleLetter;
+          if (typeof oldLetter === "string" && oldLetter.length === 1155) {
+            // Match the shipped v15 text, including the body, even if a custom
+            // letter kept the original greeting and signature.
+            let sum = 0;
+            for (const c of oldLetter) sum = (Math.imul(sum, 31) + c.charCodeAt(0)) >>> 0;
+            if (sum === 1629096850) parsed.meta.finaleLetter = BASE_DATA.meta.finaleLetter;
+          }
           // Подстраховка: если старый черновик без координат Перми - докидываем их из BASE_DATA
           parsed.months.forEach((m, i) => {
             const b = BASE_DATA.months[i];
@@ -555,9 +567,9 @@
     }
     $("title-left").textContent = DATA.meta.titleLeft || "ДАША";
     $("title-right").textContent = DATA.meta.titleRight || "ДЕНИС";
-    $("title-subtitle").textContent = DATA.meta.subtitle || "Пермь · игра о нашем 2026";
-    document.title = `${DATA.meta.titleLeft} и ${DATA.meta.titleRight} - Игра о нашем 2026`;
-    $("letter-title").textContent = DATA.meta.finaleTitle || "С Новым 2027 годом";
+    $("title-subtitle").textContent = DATA.meta.subtitle || "Денису от Даши · Пермь, 2026";
+    document.title = `${DATA.meta.titleLeft} и ${DATA.meta.titleRight} · ${DATA.meta.subtitle || "Денису от Даши"}`;
+    $("letter-title").textContent = DATA.meta.finaleTitle || "С Новым годом, любименький!";
     $("letter-body").textContent = DATA.meta.finaleLetter || "";
     const chNames = document.querySelector(".trail-ch-names");
     if (chNames) chNames.textContent = "Дневник 2026";
@@ -580,7 +592,7 @@
     const openedCh = (state.trail && state.trail.opened) ? state.trail.opened.size : 0;
     $("title-progress").textContent = hasProg
       ? `открыто ${viewed} из ${total} ${pluralMemories(total)} · ${openedCh} из 12 глав`
-      : authoredText("для тебя, Даша · начни наше путешествие по Перми 2026");
+      : authoredText("Любименький, давай проживём этот год ещё раз?");
     $("map-progress").textContent = `${viewed}/${total}`;
   }
 
@@ -656,10 +668,10 @@
         const fx = Math.round((state.player.x + dp.x) * 0.5);
         const fy = Math.round((state.player.y + dp.y) * 0.5 - 6);
         playDialogueSeq([
-          { who: "denis", text: "Солнышко, добро пожаловать в нашу зимнюю Пермь! Посмотри рядом на снегу.", expr: "happy" },
-          { who: "dasha", text: "Ой, что там так тепло светится у Компроса?", expr: "happy" },
-          { who: "denis", text: "Наш «Дневник 2026». Подними его — внутри все наши любимые места и воспоминания!", expr: "love" },
-          { who: "dasha", text: "Пошли, любименький! Пройдём каждую страницу вместе!", expr: "love" },
+          { who: "dasha", text: "Денис, с Новым годом! Я кое-что для тебя приготовила. Видишь огонёк на снегу?", expr: "love" },
+          { who: "denis", text: "Вон там, у тропинки? Даш, а что это?", expr: "happy" },
+          { who: "dasha", text: "Мой подарок тебе. Я собрала наш год в одну игру. Подними дневник, и я всё покажу!", expr: "love" },
+          { who: "denis", text: "Целая игра про нас? Ну всё, пойдём смотреть!", expr: "love" },
         ], () => {
           state.story.prologue = true;
           saveStory();
@@ -3948,14 +3960,14 @@
       }
       if (lm === "arena_pc") {
         txt.textContent = st.arenaPlayed
-          ? authoredText("Катка в PREMIUM на 5 часов сыграна! Лучшая напарница")
+          ? authoredText("Пять часов пролетели! Ты мой лучший напарник")
           : authoredText("Садитесь за свободные места PREMIUM на 5 часов в CS2!");
         return;
       }
       if (lm === "dance_10studio") {
         txt.textContent = st.danceDone
-          ? authoredText("Твоя связка в «10studio» прекрасна! Денис в восторге")
-          : authoredText("Загляни на танцпол в «10studio» — Денис смотрит с дивана!");
+          ? authoredText("Спасибо, что помог мне с танцем, любименький!")
+          : authoredText("Подойди к танцполу и помоги мне поймать ритм!");
         return;
       }
       if (lm === "tsum_ddx") {
@@ -4812,7 +4824,7 @@
         if (state.story.sep && getActiveQuestId() === "q-autumn") {
           setSpeech("А теперь выходим со двора на осеннюю аллею — зажжём все 4 фонаря!", 4.5, "dasha", "love");
         } else if (state.story.nov) {
-          setSpeech("Все 7 страниц нашего 2026 собраны! Идём на площадь к финальному сердцу!", 4.8, "misha", "love");
+          setSpeech("Все семь страниц на месте! Пойдём к ёлке, любименький. Там моё письмо для тебя.", 4.8, "dasha", "love");
         }
       });
       return;
@@ -6671,7 +6683,7 @@
         label: "10studio",
         navLabel: "Танцы в «10studio»",
         tag: "Танцы",
-        note: "Шаг 4: потанцуй с Дашей в студии «10studio»",
+        note: "Шаг 4: загляни на мою тренировку в «10studio»",
         done: Boolean(st.danceDone),
         x: dance ? dance.doorX : 680,
         y: dance ? dance.doorY : 1810,
@@ -6683,7 +6695,7 @@
         label: `DDX ${gymCount}/5`,
         navLabel: "ЦУМ · DDX Fitness",
         tag: "Спорт",
-        note: "Шаг 5: потренируйтесь вместе в DDX Fitness в ЦУМе",
+        note: "Шаг 5: давай потренируемся вместе в DDX Fitness в ЦУМе",
         done: Boolean(st.ddxDone || gymCount >= 5),
         x: tsum ? tsum.doorX : 3180,
         y: tsum ? tsum.doorY : 1825,
@@ -6707,7 +6719,7 @@
         label: "Ёлка · Финал",
         navLabel: "Ёлка на Эспланаде",
         tag: "Финал",
-        note: "Шаг 7: подойди к главной ёлке Перми на Эспланаде!",
+        note: "Шаг 7: найди моё письмо у ёлки на Эспланаде!",
         done: Boolean(st.proposalSeen),
         x: gate ? gate.doorX : 1920,
         y: gate ? gate.doorY : 1690,
@@ -6763,9 +6775,9 @@
     updateQuestPill();
     const startDiaryTalk = () => {
       playDialogueSeq([
-        { who: "dasha", text: "«Дневник нашего 2026 — Пермь»! Любименький, ты сам всё это собрал?", expr: "love" },
-        { who: "denis", text: "Да, солнышко! Здесь наш дом с Твикс, стадион «Звезда», «АРЕНА 24/7», «10studio», DDX и Эспланада.", expr: "happy" },
-        { who: "denis", text: "Золотая стрелочка подскажет следующий шаг, но гулять по Перми можно свободно!", expr: "love" },
+        { who: "denis", text: "«Дневник нашего 2026»… Даш, это же наш двор! А Твикс ты тоже сюда добавила?", expr: "love" },
+        { who: "dasha", text: "А как же! Она уже ждёт нас дома. А потом пойдём на «Звезду». Я хочу увидеть твой гол!", expr: "happy" },
+        { who: "dasha", text: "Иди за золотой стрелкой или просто гуляй со мной. В самом конце тебя ждёт моё письмо.", expr: "love" },
       ], () => {
         advanceChronologyHint(true);
         updateQuestPill();
@@ -6774,7 +6786,7 @@
     startCinematic({
       id: "story_diary",
       dur: 2.3,
-      caption: "Дневник нашего 2026 — всё только начинается",
+      caption: "Денису от Даши · Наш дневник 2026",
       choreo: "love",
       keyframes: [
         { t: 0.0, fx: dp.x, fy: dp.y - 10, z: 1.05 },
@@ -6897,7 +6909,7 @@
         guideEl.textContent = authoredText(nextQ.note);
         guideEl.classList.remove("is-finding");
       } else {
-        guideEl.textContent = "Весь 2026 пройден — идём на площадь к финалу!";
+        guideEl.textContent = "У ёлки на Эспланаде тебя ждёт письмо от Даши!";
         guideEl.classList.remove("is-finding");
       }
     }
@@ -9017,7 +9029,7 @@
         const nextQ = qs.find((q) => !q.done);
         if (nextQ) {
           pinWaypoint(nextQ.x, nextQ.y, nextQ.label, nextQ.id);
-          setSpeech(`${nextQ.note}`, 3.0, "misha", "love");
+          setSpeech(nextQ.note, 3.0, "dasha", "love");
         } else {
           goToFinale();
         }
@@ -13348,7 +13360,7 @@
         state.player.x = 1920; state.player.y = 380; state.trail.x = 1920; state.trail.y = 380;
         syncPlayerToTrail();
       }},
-      { tag: "ФИНАЛ", name: "Ёлка на Эспланаде", sub: "Предложение и Новый 2027 год", onClick: () => {
+      { tag: "ФИНАЛ", name: "Ёлка на Эспланаде", sub: "Письмо от Даши и наше видео", onClick: () => {
         if (state.interior) exitInterior();
         state.player.x = 1920; state.player.y = 1710; state.trail.x = 1920; state.trail.y = 1710;
         syncPlayerToTrail();

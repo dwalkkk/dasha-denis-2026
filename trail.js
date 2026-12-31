@@ -1565,7 +1565,7 @@
       storyId: "diary",
       monthIdx: 0,
       label: "Дневник нашего 2026",
-      place: "Денис оставил его для тебя прямо здесь",
+      place: "Даша оставила здесь дневник для тебя, Денис",
       x: DIARY_POS.x,
       y: DIARY_POS.y,
       doorX: DIARY_POS.x,

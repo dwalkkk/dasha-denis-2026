@@ -11,8 +11,8 @@
   const H = 64;
 
   const DEFAULT_DATA = {
-    headerName: "Денис Михайлов",
-    headerStatus: "был недавно",
+    headerName: "Даша",
+    headerStatus: "была недавно",
     date: "Начало истории · ВКонтакте",
     leftLabel: "Денис",
     rightLabel: "Даша",
@@ -47,8 +47,8 @@
         ]
       }
     ],
-    finishButton: "Скорее положительно — начать 2026 год",
-    outroNote: "Спойлер: это «Хммм» переросло в 6 лет вместе, переезд в Пермь и то самое «Да!»"
+    finishButton: "В наш 2026 год",
+    outroNote: "Денис, если ты ещё сомневаешься, то моё «Хммм» точно значило «да»."
   };
 
   function makeCanvas(w, h) {
@@ -357,12 +357,12 @@
     };
   }
 
-  function drawDenisAvatar(canvas) {
+  function drawDashaAvatar(canvas) {
     const g = canvas.getContext("2d");
     g.imageSmoothingEnabled = false;
     if (window.PixelSprites && typeof window.PixelSprites.drawPortrait16 === "function") {
       try {
-        window.PixelSprites.drawPortrait16(g, { who: "denis", season: "winter" }, 0);
+        window.PixelSprites.drawPortrait16(g, { who: "dasha", season: "winter" }, 0);
         return;
       } catch (_) {}
     }
@@ -372,7 +372,7 @@
     px(g, 12, 23, 8, 4, "#c9947a");
     g.save();
     g.translate(2, 1);
-    paintHead(g, false);
+    paintHead(g, true);
     g.restore();
   }
 
@@ -407,7 +407,25 @@
     const leftLabel = cfg.leftLabel || DEFAULT_DATA.leftLabel;
     const rightLabel = cfg.rightLabel || DEFAULT_DATA.rightLabel;
     const initialMessages = Array.isArray(cfg.initialMessages) ? cfg.initialMessages : DEFAULT_DATA.initialMessages;
-    const turns = Array.isArray(cfg.turns) ? cfg.turns : DEFAULT_DATA.turns;
+    // Preserve the original transcript and editor field IDs. In the gift,
+    // Denis sends his own lines and receives Dasha's side of the conversation.
+    const transcript = Array.isArray(cfg.turns) ? cfg.turns : DEFAULT_DATA.turns;
+    const history = initialMessages.slice(0, 2);
+    const turns = [];
+    function queueMessage(msg) {
+      if (msg.from === "denis") {
+        turns.push({ send: msg.text, sendTime: msg.time, replies: [] });
+      } else if (turns.length) {
+        turns[turns.length - 1].replies.push(msg);
+      } else {
+        history.push(msg);
+      }
+    }
+    initialMessages.slice(history.length).forEach(queueMessage);
+    for (const turn of transcript) {
+      queueMessage({ from: "dasha", text: turn.send, time: turn.sendTime, quote: turn.quote });
+      for (const reply of turn.replies) queueMessage({ ...reply, from: "denis" });
+    }
     const finishButton = cfg.finishButton || DEFAULT_DATA.finishButton;
     const outroNote = cfg.outroNote || DEFAULT_DATA.outroNote;
     const playCue = (opts && typeof opts.playSfx === "function")
@@ -444,7 +462,7 @@
     q(".vk-date-text").textContent = dateLabel;
 
     const avatar = q(".vk-avatar");
-    drawDenisAvatar(avatar);
+    drawDashaAvatar(avatar);
 
     const roomsWrap = q(".vk-rooms");
     const roomPainters = [
@@ -493,7 +511,7 @@
       const row = el("div", "vk-bubble " + (isMine ? "vk-out" : "vk-in"));
       if (msg.quote) {
         const quote = el("div", "vk-quote");
-        quote.append(el("b", "", headerName), el("span", "", msg.quote));
+        quote.append(el("b", "", leftLabel), el("span", "", msg.quote));
         row.append(quote);
       }
       const lineSpan = el("span", "vk-line", msg.text);
@@ -527,7 +545,7 @@
         sendBtn.setAttribute("aria-label", finishButton);
       } else {
         phase = "ready";
-        setTyping("Твой ответ:");
+        setTyping(leftLabel + " · твоё сообщение");
         sendText.textContent = turns[step].send;
         sendBtn.setAttribute("aria-label", "Отправить: " + turns[step].send);
       }
@@ -589,7 +607,7 @@
         const delay = mq.matches ? 160 : (idx === 0 ? 480 : 380);
         timer = setTimeout(() => {
           if (disposed) return;
-          appendBubble({ text: rep.text, time: rep.time }, false);
+          appendBubble(rep, false);
           playCue("blip");
           if (idx + 1 < replies.length) sendReply(idx + 1);
           else refreshComposer();
@@ -629,7 +647,7 @@
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
 
-    initialMessages.forEach((m) => appendBubble({ text: m.text, time: m.time }, m.from === "dasha"));
+    history.forEach((m) => appendBubble(m, m.from === "denis"));
     refreshComposer();
     animateRooms();
     sendBtn.focus({ preventScroll: true });

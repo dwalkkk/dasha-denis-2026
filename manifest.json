@@ -10,21 +10,25 @@
   "theme_color": "#24191e",
   "icons": [
     {
-      "src": "media/sprites/ui/apple-touch-icon.png",
+      "src": "media/sprites/ui/dd-180.png",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "media/sprites/ui/icon-192.png",
+      "src": "media/sprites/ui/dd-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
-      "src": "media/sprites/ui/icon-512.png",
+      "src": "media/sprites/ui/dd-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "media/sprites/ui/dd-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ]
 }
